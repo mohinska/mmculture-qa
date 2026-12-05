@@ -2,7 +2,32 @@
 
 Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.github.io/), built as a semester project for the "Artificial Intelligence" course at UCU.
 
-## Task
+![lint](https://github.com/mohinska/mmculture-qa/actions/workflows/lint.yml/badge.svg)
+![license](https://img.shields.io/badge/license-MIT-blue.svg)
+
+## Demo
+
+_(to fill in: one line on how to launch the demo, e.g. `streamlit run app/streamlit_app.py`, see `app/README.md`)_
+
+_(to fill in: GIF of the system answering a question, saved as `results/demo/demo.gif`)_
+
+## Team
+
+| | Name | GitHub | Focus |
+|:-:|---|---|---|
+| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Task 2, Textual VQA: VLM selection, prompting, fine-tuning |
+| <img src="https://github.com/PechenenkoYara.png?size=80" width="48" alt="PechenenkoYara"/> | Yaryna Pechenenko | [@PechenenkoYara](https://github.com/PechenenkoYara) | Task 1, Spoken VQA: ASR, cascade, end-to-end audio models |
+
+## Problem and motivation
+
+Vision-language models describe what is in a picture well, but they often miss what it means locally: the name of a
+dish, why a lantern hangs in a market, which holiday a ceremony belongs to. MMCultureQA tests exactly that, for MENA
+countries, and asks the question both as text and as speech. The spoken version matters because the people who would
+ask such questions often speak rather than type, and cultural terms (names, dishes, places) are where speech
+recognition fails most. We measure how much a strong open VLM knows, how much prompting and fine-tuning add, and how
+much is lost when the question arrives as audio.
+
+### Task
 
 Given an image and a question about it, generate a short open-ended answer. The questions need local cultural knowledge, not only what is visible in the image.
 
@@ -19,14 +44,9 @@ Given an image and a question about it, generate a short open-ended answer. The 
   - Coverage `official`
   - WER (for Task 1 ASR)
 
-## Team
-
-| | Name | GitHub | Focus |
-|:-:|---|---|---|
-| <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Task 2, Textual VQA: VLM selection, prompting, fine-tuning |
-| <img src="https://github.com/PechenenkoYara.png?size=80" width="48" alt="PechenenkoYara"/> | Yaryna Pechenenko | [@PechenenkoYara](https://github.com/PechenenkoYara) | Task 1, Spoken VQA: ASR, cascade, end-to-end audio models |
-
 ## Data
+
+Full data card (license, schema, personal data, biases): [`data/README.md`](data/README.md).
 
 Source: [QCRI/MMCQA-SemEval27](https://huggingface.co/datasets/QCRI/MMCQA-SemEval27) on Hugging Face.
 
@@ -69,7 +89,7 @@ data/
     └── audio/                                # unpacked from audio_mena_en_{split}.zip
 ```
 
-## Pipeline
+## Approach
 
 ```mermaid
 flowchart LR
@@ -115,8 +135,6 @@ Task 1 is solved in two ways, so we can compare them:
 
 Comparing either one with Task 2 on the same examples shows how much is lost to speech.
 
-## Baselines
-
 ### Candidates
 
 All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B and 8B** differ only in size and **Gemma 3 4B** is a different family of the same size as the 4B, so the comparison separates the effect of size from the effect of the model family. **Whisper large-v3-turbo** was the most accurate ASR we tried, and **Qwen2.5-Omni** is the open model that takes audio directly (the end-to-end setup) and the one used by the official baseline.
@@ -127,6 +145,13 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 | ASR (Task 1 cascade) | Whisper large-v3-turbo |
 | End-to-end audio model (Task 1) | Qwen2.5-Omni |
 | Official reference baseline (not our model) | Qwen2.5-Omni-3B, 4-bit |
+
+## Results
+
+Numbers below come from `results/*.json` (official scorer). Most runs use the fixed dev subset
+`n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
+to beat; the **selected** configuration for both tasks is Qwen3-VL-4B-Instruct with the `gold_style_v1` prompt.
+Every run, including rejected ones: [`results/experiments.md`](results/experiments.md).
 
 ### Task 2 results on `dev`
 
@@ -157,7 +182,9 @@ ASR models on `dev`
 | medium.en | 769M | 0.70% | 92.3% | 16 |
 | **large-v3-turbo** (used in the cascade) | 809M | **0.69%** | **92.3%** | **15** |
 
-## Plan
+_(to fill in: results figure, e.g. F1 by category or speech vs text by WER bin, from `results/`)_
+
+### Plan
 
 ```mermaid
 flowchart LR
@@ -169,7 +196,21 @@ flowchart LR
 
 For Spoken VQA, the train and dev audio is synthetic while the test audio is real, so later work includes audio augmentation (noise, speed, reverb) and testing on our own recordings.
 
-## Repository
+## Quick start
+
+```bash
+git clone https://github.com/mohinska/mmculture-qa.git && cd mmculture-qa
+make setup                 # .venv, requirements + dev tools, pre-commit hooks, .env from .env.example
+# put your Hugging Face read token into HF_TOKEN in .env
+source .venv/bin/activate
+make test                  # unit tests, no data needed
+make reproduce             # downloads dev, scores preds/t2_text_dev_en_*.jsonl into results/
+```
+
+Predictions are generated on Kaggle (see Running models) and are not in the repo, so `make reproduce` scores the
+preds files you have locally (`make reproduce PREDS=preds/<file>.jsonl` for one file).
+
+## Repository structure
 
 ```
 mmculture-qa/
@@ -195,18 +236,29 @@ mmculture-qa/
 │       ├── 10_asr_whisper.ipynb
 │       ├── 11_cascade.ipynb
 │       └── 12_speech_vs_text.ipynb
-├── results/                  # metrics (.json) per run
-├── requirements.txt
+├── tests/                    # pytest: data loading, WER, submission format
+├── results/                  # metrics (.json) per run, README.md, experiments.md
+├── docs/                     # proposal/, slides/, poster/, CONTRIBUTING.md
+├── data/README.md            # data card (the data itself is gitignored)
+├── models/README.md          # where fine-tuned weights go (Hugging Face Hub)
+├── requirements.txt          # runtime
+├── requirements-dev.txt      # ruff, pytest, pre-commit
+├── pyproject.toml            # ruff and pytest settings
+├── Makefile                  # setup, reproduce, lint, test
+├── .github/workflows/lint.yml
+├── LICENSE, CITATION.cff
 ├── .env.example
 │
 │   local, gitignored:
-├── data/                     # dataset
+├── data/                     # dataset (except data/README.md)
 ├── asr/                      # ASR transcripts
 ├── preds/                    # model answers
 └── submissions/              # prediction.zip
 ```
 
-## Setup
+## Usage
+
+### Setup
 
 ```bash
 git clone https://github.com/mohinska/mmculture-qa.git
@@ -221,6 +273,7 @@ cp .env.example .env
 | `HF_TOKEN` | Hugging Face read token ([settings/tokens](https://huggingface.co/settings/tokens)) |
 | `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
+| `WANDB_API_KEY` | optional, Weights & Biases key; empty = tracking off (`shared/tracking.py`). On Kaggle add it in Secrets |
 
 Download data:
 
@@ -237,15 +290,7 @@ python shared/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [
 | `--no-media` | | off | jsonl only, skip image / audio zips |
 | `--list` | | off | only list files in the dataset repo, download nothing |
 
-## Outputs
-
-| File | What it is |
-|---|---|
-| `preds/*.jsonl` | answers, one official submission row per line: `{"id", "answer", "lang"}`. Task, split, model and prompt are in the file name only. |
-| `preds/*.scores.jsonl` | per-example official BERTScore: `id, p, r, f1` |
-| `results/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
-
-## Running models
+### Running models
 
 Generation runs on Kaggle (GPU T4 x2).
 
@@ -262,17 +307,84 @@ python t1_speech/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <sp
 
 Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1`; `official` only for Qwen2.5-Omni), `--split`, `--n` (`0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
 
-## Scoring
+### Scoring
 
 Scoring runs locally, in its own venv, apart from the VLM stack. Use the venv from Setup.
 
 Score a preds file with `evaluate(preds_path, "dev")` from `shared/metrics.py` (see `t2_text/notebooks/01_baselines.ipynb`, section Scoring).
 
-## Submitting
+### Submitting
 
 1. Run the model on the split to submit (devtest or test) with `--n 0` (all items), see Running models.
 2. `python shared/make_submission.py --preds preds/<file>.jsonl` writes `submissions/<name>/prediction.zip` and runs the official format checker.
 
-## AI usage declaration
+### Outputs
 
-We used Claude via Claude Code as a coding assistant for this project. All outputs were reviewed by the authors, who ran the experiments and are responsible for the results and the submission.
+| File | What it is |
+|---|---|
+| `preds/*.jsonl` | answers, one official submission row per line: `{"id", "answer", "lang"}`. Task, split, model and prompt are in the file name only. |
+| `preds/*.scores.jsonl` | per-example official BERTScore: `id, p, r, f1` |
+| `results/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
+
+## Reproducibility
+
+- **Seed:** dev subsets come from `load_split(..., n=200, seed=0)` over sorted ids, so Task 1 and Task 2 score the same
+  200 items. Generation is greedy (`do_sample=False`, Whisper `num_beams=1`), so reruns give the same answers on the same hardware.
+- **Scoring:** the organizers' scorer is vendored unchanged in `shared/official_scorer/`; the BERTScore model
+  (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
+  in `requirements.txt` to the leaderboard worker's versions. Each `results/*.json` stores the scorer model, revision and date.
+- **Environments:** generation on Kaggle (Linux, 2x T4); ASR, scoring and analysis on macOS (Apple Silicon).
+  Python version: _(to fill in)_.
+- **Runtime:** _(to fill in: Qwen3-VL-4B on dev n=200 on Kaggle; Whisper turbo on dev on a Mac)_.
+- **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
+  train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
+  `results/*.json`.
+
+## Development
+
+```bash
+ruff check . && ruff format --check .   # what CI runs (.github/workflows/lint.yml)
+ruff check --fix . && ruff format .     # auto-fix
+pytest                                  # tests/: data loading, WER, submission format
+```
+
+`make setup` installs pre-commit hooks that run the same checks on every commit. How we branch, commit and review:
+[`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md).
+
+## AI usage
+
+| Tool | Used for | How the result was checked |
+|---|---|---|
+| Claude (Claude Code) | coding assistant for scripts in `shared/`, `t1_speech/`, `t2_text/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
+| Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/*.json` |
+| _(add other tools, e.g. ChatGPT, Copilot)_ | | |
+
+**What we didn't delegate:** _(to fill in: e.g. the choice of models and prompts, reading the error analysis, picking
+the selected configuration from the dev numbers)_. The authors ran all experiments and are responsible for the
+results and the submission.
+
+## Contribution statement
+
+| Member | Contribution | Responsible for |
+|---|---|---|
+| Maryna Ohinska | 50% _(to confirm)_ | Task 2: `t2_text/`, VLM baselines and prompts, `shared/` data loading, metrics, official scorer wrapper, submission, EDA, README |
+| Yaryna Pechenenko | 50% _(to confirm)_ | Task 1: `t1_speech/`, ASR comparison, cascade and end-to-end runs, speech vs text analysis |
+
+Both members agree with the above distribution. _(to confirm)_
+
+## License and citation
+
+| | License | Notes |
+|---|---|---|
+| Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except `shared/official_scorer/` and `shared/format_checker/`, copied from the organizers |
+| Data | CC BY-NC, see [`data/README.md`](data/README.md) | not in this repo; non-commercial use only |
+| Fine-tuned adapters (planned) | non-commercial, inherit the data's terms | see [`models/README.md`](models/README.md) |
+| Text, poster, slides | CC BY 4.0 | |
+
+Cite this repo with [`CITATION.cff`](CITATION.cff). Cite the data as the organizers ask on the task website.
+
+## Acknowledgments
+
+The SemEval-2027 Task 6 organizers (QCRI) for the data, the official scorer and the baseline. Repository layout
+follows [`ucu-ai-course/project-template`](https://github.com/ucu-ai-course/project-template). Thanks to the course
+instructors and our mentor for feedback.
