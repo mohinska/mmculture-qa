@@ -1,0 +1,7 @@
+# Dev tools: lint, format, tests, git hooks. Install with: pip install -r requirements-dev.txt
+ruff==0.16.9
+pytest==9.1.1
+pre-commit==4.6.1
+python-dotenv
+jiwer
+whisper-normalizer

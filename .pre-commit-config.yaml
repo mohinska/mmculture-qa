@@ -1,0 +1,26 @@
+# Runs before each commit once `pre-commit install` was done (make setup does it).
+# Same ruff checks as CI, so problems show up locally instead of as a red check on GitHub.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      # the organizers' scorer and format checker stay byte-identical to upstream
+      - id: trailing-whitespace
+        exclude: ^shared/(official_scorer|format_checker)/
+      - id: end-of-file-fixer
+        exclude: ^shared/(official_scorer|format_checker)/
+      - id: check-yaml
+      - id: check-merge-conflict
+      - id: detect-private-key
+      # stops an accidental `git add` of data, audio, preds or a checkpoint (CC BY-NC data must not be committed)
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+
+  # lint + format; settings in pyproject.toml ([tool.ruff])
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.9
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  # Notebooks are committed WITH outputs (course convention), so nbstripout is off.

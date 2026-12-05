@@ -1,0 +1,30 @@
+# Tool settings only. The code is not an installable package: scripts put shared/ on sys.path.
+
+[project]
+name = "mmculture-qa"
+version = "0.1.0"
+description = "Spoken and textual cultural VQA for SemEval-2027 Task 6 (MMCultureQA)"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+# copied from the task organizers, kept byte-identical to upstream
+extend-exclude = ["shared/official_scorer", "shared/format_checker"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# scripts add shared/ to sys.path before importing from it
+"t1_speech/*.py" = ["E402"]
+"t2_text/*.py" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["data", "metrics", "tracking", "speech", "prompts", "submission_io"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["shared", "shared/format_checker"]
+addopts = "-ra"
