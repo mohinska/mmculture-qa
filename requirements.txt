@@ -4,6 +4,9 @@ tqdm
 huggingface_hub
 jupyter
 
+# optional experiment tracking (off without WANDB_API_KEY)
+wandb
+
 # WER
 jiwer
 whisper-normalizer
