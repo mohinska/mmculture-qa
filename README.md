@@ -157,13 +157,7 @@ Every run, including rejected ones: [`results/experiments.md`](results/experimen
 
 | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---|---:|---:|---:|
-| Qwen3-VL-4B-Instruct | plain | 0.7322 | 3.70 | 0.232 |
-| Qwen3-VL-4B-Instruct | gold_style_v1 | **0.7915** | 11.57 | 0.324 |
-| Qwen3-VL-8B-Instruct | plain | 0.7252 | 3.55 | 0.211 |
-| Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7880 | 11.48 | 0.329 |
-| Gemma 3 4B | plain | 0.7070 | 3.22 | 0.204 |
-| Gemma 3 4B | gold_style_v1 | 0.7690 | 7.35 | 0.273 |
-| Qwen2.5-Omni-3B (official baseline) | official | 0.7396 | 6.91 | 0.251 |
+| _Re-running from scratch (December 2026), see `notebooks/20_baselines.ipynb`_ | | | | |
 
 ### Task 1 results on `dev`
 

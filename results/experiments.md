@@ -8,16 +8,8 @@ New run = new row and a new results file; nothing is overwritten.
 
 | Date | Run | n | BERTScore F1 | BLEU | ROUGE-L | Verdict |
 |---|---|---:|---:|---:|---:|---|
-| 2026-10-24 | Qwen2.5-Omni-3B 4-bit, official prompt (organizers' baseline) | 1000 | 0.7396 | 6.91 | 0.251 | **baseline bar** |
-| 2026-10-23 | Qwen3-VL-4B-Instruct, `plain` | 200 | 0.7322 | 3.70 | 0.232 | rejected: below baseline, answers too short for the gold style |
-| 2026-10-23 | Qwen3-VL-4B-Instruct, `gold_style_v1` | 200 | **0.7915** | 11.57 | 0.324 | **selected** |
-| 2026-10-23 | Qwen3-VL-8B-Instruct, `plain` | 200 | 0.7252 | 3.55 | 0.211 | rejected |
-| 2026-10-23 | Qwen3-VL-8B-Instruct, `gold_style_v1` | 200 | 0.7880 | 11.48 | 0.329 | rejected: 2x the size, no gain over 4B |
-| 2026-10-24 | Gemma 3 4B, `plain` | 200 | 0.7070 | 3.22 | 0.204 | rejected |
-| 2026-10-24 | Gemma 3 4B, `gold_style_v1` | 200 | 0.7690 | 7.35 | 0.273 | rejected: same size as Qwen3-VL-4B, 0.02 lower |
 
-**Takeaways.** The prompt matters more than the model: `gold_style_v1` (answer in one or two full sentences like the
-gold answers) adds about 0.06 F1 to every model. Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3).
+The October runs were removed; all Task 2 baselines are re-run from scratch on the `src/mmcqa` code (December 2026).
 
 ## Task 1: Spoken VQA
 
