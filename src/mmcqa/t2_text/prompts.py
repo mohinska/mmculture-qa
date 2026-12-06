@@ -13,7 +13,7 @@ Write the answer in this style:
 
 Question: {question}"""
 
-# `official`: the instruction of the official Qwen2.5-Omni baseline. run_vlm.py builds that message
+# `official`: the instruction of the official Qwen2.5-Omni baseline. scripts/run_vlm.py builds that message
 # layout itself (question text, then this instruction as a separate item), so build_prompt() is not used for it.
 OFFICIAL = "Answer the question about the image in one or two sentences, in English. Give only the answer."
 

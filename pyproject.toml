@@ -1,4 +1,9 @@
-# Tool settings only. The code is not an installable package: scripts put shared/ on sys.path.
+# Package `mmcqa` lives in src/. Install it editable once: `pip install -e .` (make setup does it).
+# Dependencies stay in requirements.txt (pinned for the leaderboard scorer), so none are listed here.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "mmculture-qa"
@@ -7,11 +12,15 @@ description = "Spoken and textual cultural VQA for SemEval-2027 Task 6 (MMCultur
 requires-python = ">=3.10"
 license = { text = "MIT" }
 
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py310"
 # copied from the task organizers, kept byte-identical to upstream
-extend-exclude = ["shared/official_scorer", "shared/format_checker"]
+extend-exclude = ["utils/official_scorer", "utils/format_checker"]
+src = ["src"]
 
 [tool.ruff.format]
 # notebooks are committed with outputs; formatting them would rewrite every cell for no gain
@@ -21,18 +30,15 @@ exclude = ["*.ipynb"]
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-# scripts add shared/ to sys.path before importing from it
-"t1_speech/*.py" = ["E402"]
-"t2_text/*.py" = ["E402"]
 # prompt strings: wrapping a line would change the prompt and break old preds
-"t2_text/prompts.py" = ["E501"]
+"src/mmcqa/t2_text/prompts.py" = ["E501"]
 # notebooks: exploratory cells, long display lines and `a; b` plot calls are fine; imports after sys.path setup
 "*.ipynb" = ["E402", "E501", "E701", "E702"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["data", "metrics", "tracking", "speech", "prompts", "vlm", "submission_io"]
+known-first-party = ["mmcqa", "submission_io"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["shared", "shared/format_checker"]
+pythonpath = ["src", "utils/format_checker"]  # works without `pip install -e .` too
 addopts = "-ra"

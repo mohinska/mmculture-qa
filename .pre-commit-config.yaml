@@ -6,10 +6,10 @@ repos:
     hooks:
       # the organizers' scorer and format checker stay byte-identical to upstream
       - id: trailing-whitespace
-        exclude: ^shared/(official_scorer|format_checker)/
+        exclude: ^utils/(official_scorer|format_checker)/
       - id: end-of-file-fixer
         # results/*.json are written by evaluate() and pandas without a final newline
-        exclude: ^(shared/(official_scorer|format_checker)/|results/.*\.json$)
+        exclude: ^(utils/(official_scorer|format_checker)/|results/.*\.json$)
       - id: check-yaml
       - id: check-merge-conflict
       - id: detect-private-key

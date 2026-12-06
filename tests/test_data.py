@@ -1,8 +1,8 @@
-"""shared/data.py: jsonl helpers, load_split, id and media checks."""
+"""mmcqa.common.data: jsonl helpers, load_split, id and media checks."""
 
 import pytest
 
-import data
+from mmcqa.common import data
 
 
 def test_jsonl_roundtrip_and_append(tmp_path):

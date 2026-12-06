@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-import data
+from mmcqa.common import data
 
 
 def _write_jsonl(path, rows):

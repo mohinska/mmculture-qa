@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 # ---------------------------------------------------------------- paths
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parents[3]  # src/mmcqa/common/data.py -> repo root (needs `pip install -e .`)
 load_dotenv(REPO / ".env")
 
 ROOT = Path(os.environ.get("MMCQA_ROOT") or REPO).expanduser()  # folder with data/ (default: repo)
@@ -193,4 +193,6 @@ def require_media(rows: list[dict]) -> None:
     missing = sum(r["missing"] for r in report.values())
     if missing:
         examples = [p for r in report.values() for p in r["examples"]]
-        raise FileNotFoundError(f"{missing} media files missing or empty, e.g. {examples}. Run shared/download_data.py")
+        raise FileNotFoundError(
+            f"{missing} media files missing or empty, e.g. {examples}. Run scripts/download_data.py"
+        )

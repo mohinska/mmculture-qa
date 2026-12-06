@@ -7,11 +7,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from data import LANG, load_jsonl, load_split, meta_path, require_answers, result_path, save_jsonl
+from mmcqa.common.data import LANG, REPO, load_jsonl, load_split, meta_path, require_answers, result_path, save_jsonl
 
 # BERTScore, BLEU, ROUGE-L and coverage come from the official scorer, bundled unmodified in
-# shared/official_scorer/ (needs requirements.txt, see README). Do not re-implement them here.
-OFFICIAL = Path(__file__).resolve().parent / "official_scorer"
+# utils/official_scorer/ (needs requirements.txt, see README). Do not re-implement them here.
+OFFICIAL = REPO / "utils" / "official_scorer"
 
 # ---------------------------------------------------------------- metrics
 

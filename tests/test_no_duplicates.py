@@ -8,8 +8,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FOLDERS = ("shared", "t1_speech", "t2_text")
-VENDORED = ("shared/official_scorer", "shared/format_checker")  # organizers' code, kept as upstream
+FOLDERS = ("src", "scripts")
 WINDOW = 6
 TRIVIAL = re.compile(r"^(import |from |sys\.path|#|@)|^[\W_]*$")
 
@@ -46,12 +45,7 @@ def duplicate_blocks(paths: list[Path], window: int = WINDOW) -> list[list[str]]
 
 
 def our_py_files() -> list[Path]:
-    return sorted(
-        p
-        for folder in FOLDERS
-        for p in (REPO / folder).rglob("*.py")
-        if not str(p.relative_to(REPO)).startswith(VENDORED)
-    )
+    return sorted(p for folder in FOLDERS for p in (REPO / folder).rglob("*.py"))
 
 
 def test_no_copied_blocks():

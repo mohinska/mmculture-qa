@@ -1,26 +1,22 @@
 """Task 1 cascade: ASR transcript + image -> the T2_Text VLM -> preds (no scoring here).
 
-Same model loading, prompt and generation as Task 2 (t2_text/vlm.py);
+Same model loading, prompt and generation as Task 2 (mmcqa.t2_text.vlm);
 only the question comes from asr/ instead of the text file.
 
-Kaggle:  python t1_speech/run_cascade.py --model Qwen/Qwen3-VL-4B-Instruct --n 200
-Needs asr/{split}_en_{asr}.jsonl (python t1_speech/run_asr.py --split dev).
+Kaggle:  python scripts/run_cascade.py --model Qwen/Qwen3-VL-4B-Instruct --n 200
+Needs asr/{split}_en_{asr}.jsonl (python scripts/run_asr.py --split dev).
 Resumable: ids already in the preds file are skipped.
 """
 
 import argparse
 import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "shared"), str(ROOT / "t2_text")]
 
 from tqdm import tqdm
 
-from data import asr_path, load_jsonl, preds_path, require_media, save_jsonl, save_run_meta
-from prompts import PROMPTS
-from speech import ASR_SHORT, DEFAULT_ASR, cascade_inputs
-from vlm import MAX_NEW_TOKENS, add_model_args, answer_vlm, load_vlm, run_settings
+from mmcqa.common.data import asr_path, load_jsonl, preds_path, require_media, save_jsonl, save_run_meta
+from mmcqa.t1_speech.speech import ASR_SHORT, DEFAULT_ASR, cascade_inputs
+from mmcqa.t2_text.prompts import PROMPTS
+from mmcqa.t2_text.vlm import MAX_NEW_TOKENS, add_model_args, answer_vlm, load_vlm, run_settings
 
 ap = argparse.ArgumentParser()
 add_model_args(ap)
@@ -33,7 +29,7 @@ if "Omni" in args.model:
     sys.exit("Qwen2.5-Omni takes the audio itself: that is the end-to-end run, not the cascade")
 asr_file = asr_path(args.split, args.asr)
 if not asr_file.exists():
-    sys.exit(f"{asr_file} not found. Run: python t1_speech/run_asr.py --split {args.split}")
+    sys.exit(f"{asr_file} not found. Run: python scripts/run_asr.py --split {args.split}")
 
 name = f"{ASR_SHORT.get(args.asr, args.asr)}+{args.model.split('/')[-1]}"
 out = preds_path("t1_speech_cascade", args.split, name, args.prompt_id)
@@ -48,4 +44,4 @@ for row in tqdm(rows):
     pred = answer_vlm(processor, model, row["image_path"], row["question"], args.prompt_id, args.max_new_tokens)
     save_jsonl([{"id": row["id"], "answer": pred, "lang": row["lang"]}], out, append=True)
 
-print(f"done: {out}. Score it with evaluate() (t1_speech/notebooks/11_cascade.ipynb).")
+print(f"done: {out}. Score it with evaluate() (notebooks/11_cascade.ipynb).")

@@ -1,7 +1,7 @@
 """Turn a preds file into an upload-ready EvalAI submission and run the official format checker.
 
 Usage:
-    python shared/make_submission.py --preds preds/t2_text_devtest_en_<model>_<prompt>.jsonl [--split devtest]
+    python scripts/make_submission.py --preds preds/t2_text_devtest_en_<model>_<prompt>.jsonl [--split devtest]
 
 Writes submissions/<preds stem>/prediction.jsonl and prediction.zip (only prediction.jsonl inside).
 n=200 subsets fail the id check by design: the checker needs every id of the split
@@ -14,9 +14,9 @@ import sys
 import zipfile
 from pathlib import Path
 
-from data import LANG, REPO, SPLITS, load_jsonl, require_answers, save_jsonl, split_path
+from mmcqa.common.data import LANG, REPO, SPLITS, load_jsonl, require_answers, save_jsonl, split_path
 
-CHECKER = REPO / "shared" / "format_checker" / "check_format.py"
+CHECKER = REPO / "utils" / "format_checker" / "check_format.py"
 
 
 def main() -> None:

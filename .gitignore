@@ -22,3 +22,4 @@ tasks/
 CLAUDE.md
 submissions/
 .claude/
+*.egg-info/

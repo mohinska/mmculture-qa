@@ -10,10 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shared"))
-
-from data import LANG, RESULTS_DIR, asr_path, load_jsonl, load_split, save_jsonl, split_path
-from metrics import normalize, wer, wer_one
+from mmcqa.common.data import LANG, RESULTS_DIR, asr_path, load_jsonl, load_split, save_jsonl, split_path
+from mmcqa.common.metrics import normalize, wer, wer_one
 
 ASR_MODELS = {
     "whisper-large-v3-turbo": {

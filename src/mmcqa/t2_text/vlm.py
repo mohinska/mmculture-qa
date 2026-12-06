@@ -1,4 +1,4 @@
-"""VLM loading and answering, shared by t2_text/run_vlm.py (Task 2) and t1_speech/run_cascade.py (Task 1 cascade).
+"""VLM loading and answering, shared by scripts/run_vlm.py (Task 2) and scripts/run_cascade.py (Task 1 cascade).
 
 One place for the model, prompt and generation code, so the cascade and Task 2 stay comparable.
 Heavy imports (torch, transformers) are inside the functions: importing this file needs neither.
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 
-from prompts import build_prompt
+from mmcqa.t2_text.prompts import build_prompt
 
 DTYPES = ("float16", "bfloat16", "float32")
 MAX_NEW_TOKENS = 96  # covers the 45-word cap of gold_style_v1

@@ -11,7 +11,7 @@ wandb
 jiwer
 whisper-normalizer
 
-# official scorer (shared/official_scorer/): versions of the leaderboard worker, so scores match.
+# official scorer (utils/official_scorer/): versions of the leaderboard worker, so scores match.
 # torch >= 2.6 is required for the mmBERT checkpoint (upstream pins 2.6.0, but that has no wheels for
 # Python 3.14). Apple Silicon only (no torch 2.6 wheels for Intel Macs); Linux and Kaggle have their own torch.
 torch>=2.6; sys_platform == "darwin" and platform_machine == "arm64"

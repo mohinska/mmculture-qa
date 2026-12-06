@@ -1,8 +1,8 @@
-"""shared/metrics.py: WER with Whisper text normalization (no torch needed)."""
+"""mmcqa.common.metrics: WER with Whisper text normalization (no torch needed)."""
 
 import pytest
 
-from metrics import wer, wer_one
+from mmcqa.common.metrics import wer, wer_one
 
 
 def test_wer_ignores_case_and_punctuation():

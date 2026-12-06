@@ -14,17 +14,17 @@ results/
 ```
 
 Answer scores keep the name of their preds file: `preds/<name>.jsonl` -> `results/<task>/<name>.json`
-(`result_path()` in `shared/data.py`). The task folder is the first part of the name.
+(`result_path()` in `mmcqa/common/data.py`). The task folder is the first part of the name.
 
 | File | Written by | What it is |
 |---|---|---|
-| `t2_text/t2_text_{split}_en_{model}_{prompt}.json` | `evaluate()` in `shared/metrics.py` | official scorer output for Task 2 (BERTScore F1/P/R, BLEU, ROUGE-L, coverage) plus flat keys `bertscore_f1`, `n`, `date`, scorer model and revision |
+| `t2_text/t2_text_{split}_en_{model}_{prompt}.json` | `evaluate()` in `mmcqa/common/metrics.py` | official scorer output for Task 2 (BERTScore F1/P/R, BLEU, ROUGE-L, coverage) plus flat keys `bertscore_f1`, `n`, `date`, scorer model and revision |
 | `t1_speech_cascade/t1_speech_cascade_{split}_en_{asr}+{model}_{prompt}.json` | `evaluate()` | same, Task 1 cascade (ASR transcript → VLM) |
 | `t1_speech_e2e/t1_speech_e2e_{split}_en_{model}_{prompt}.json` | `evaluate()` | same, Task 1 end-to-end audio model. `+firstline` = answers cut at the first newline |
-| `asr/asr_{split}_en_{asr}.json` | `asr_summary()` in `t1_speech/speech.py` (notebook 10) | corpus and mean WER, share of exact transcripts |
-| `t1_vs_t2/t1_vs_t2_{split}_{asr}+{model}_{prompt}.json` | notebook 12 (`join_t1_t2()` in `t1_speech/speech.py`) | Task 2 vs Task 1 cascade F1 on the same ids |
+| `asr/asr_{split}_en_{asr}.json` | `asr_summary()` in `mmcqa/t1_speech/speech.py` (notebook 10) | corpus and mean WER, share of exact transcripts |
+| `t1_vs_t2/t1_vs_t2_{split}_{asr}+{model}_{prompt}.json` | notebook 12 (`join_t1_t2()` in `mmcqa/t1_speech/speech.py`) | Task 2 vs Task 1 cascade F1 on the same ids |
 | `t1_vs_t2/t1_vs_t2_wer_bins_*.{json,png}` | `wer_bin_table()` (notebook 12) | the same gap split by WER bin |
-| `eda/data_stats.json` | `shared/notebooks/00_EDA.ipynb` | answer length and style stats for train and dev |
+| `eda/data_stats.json` | `notebooks/00_EDA.ipynb` | answer length and style stats for train and dev |
 | `experiments.md` | by hand | log of every run, including rejected ones |
 
 `n` in each file is the number of scored items: most dev runs use the fixed subset `load_split(..., n=200, seed=0)`.

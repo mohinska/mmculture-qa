@@ -76,7 +76,7 @@ Example (`qa/mena/dev_en.jsonl`):
  "answer": "Lanterns like these often symbolize hospitality and are commonly used in traditional marketplaces for decoration and lighting, creating a warm and inviting atmosphere. They are particularly prevalent in Middle Eastern and North African cultures."}
 ```
 
-Gold answers are often a full sentence or two (median 24 words on dev), not a single word. That matters for BERTScore and for how we prompt. Details: `shared/notebooks/00_EDA.ipynb`.
+Gold answers are often a full sentence or two (median 24 words on dev), not a single word. That matters for BERTScore and for how we prompt. Details: `notebooks/00_EDA.ipynb`.
 
 Layout after `download_data.py`:
 
@@ -214,29 +214,30 @@ preds files you have locally (`make reproduce PREDS=preds/<file>.jsonl` for one 
 
 ```
 mmculture-qa/
-├── shared/                   # used by both tasks
-│   ├── data.py               #   paths, load_split(), jsonl helpers, data checks
-│   ├── metrics.py            #   wer(), evaluate() (wraps the official scorer)
-│   ├── official_scorer/
-│   ├── format_checker/
-│   ├── make_submission.py
-│   ├── download_data.py
-│   └── notebooks/00_EDA.ipynb
-├── t2_text/                  # Task 2, Textual VQA
-│   ├── prompts.py            #   plain, gold_style_v1, official
-│   ├── vlm.py                #   load_vlm(), answer_vlm(): shared with the Task 1 cascade
-│   ├── run_vlm.py            #   VLM on a split → preds/ (Kaggle)
-│   └── notebooks/
-│       ├── 01_baselines.ipynb       # zero-shot baselines, scoring
-│       └── 02_error_analysis.ipynb  # F1 by question type, length
-├── t1_speech/                # Task 1, Spoken VQA
-│   ├── speech.py             #   ASR backends, WER, cascade inputs
-│   ├── run_asr.py
-│   ├── run_cascade.py
-│   └── notebooks/
-│       ├── 10_asr_whisper.ipynb
-│       ├── 11_cascade.ipynb
-│       └── 12_speech_vs_text.ipynb
+├── src/mmcqa/                # the package (pip install -e .), imported as mmcqa.*
+│   ├── common/               #   used by both tasks
+│   │   ├── data.py           #     paths, load_split(), jsonl helpers, data checks, run meta
+│   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
+│   │   └── tracking.py       #     optional wandb
+│   ├── t2_text/              #   Task 2, Textual VQA
+│   │   ├── prompts.py        #     plain, gold_style_v1, official
+│   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
+│   └── t1_speech/            #   Task 1, Spoken VQA
+│       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
+├── scripts/                  # command-line entry points
+│   ├── download_data.py      #   Hugging Face → data/
+│   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle)
+│   ├── run_asr.py            #   Task 1: Whisper → asr/
+│   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
+│   └── make_submission.py    #   preds → prediction.zip + official format check
+├── notebooks/                # 0* shared, 1* Task 1, 2* Task 2
+│   ├── 00_EDA.ipynb
+│   ├── 10_asr_whisper.ipynb
+│   ├── 11_cascade.ipynb
+│   ├── 12_speech_vs_text.ipynb
+│   ├── 20_baselines.ipynb    #   zero-shot baselines, scoring
+│   └── 21_error_analysis.ipynb  # F1 by question type, length
+├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
 ├── docs/                     # proposal/, slides/, poster/
@@ -244,7 +245,7 @@ mmculture-qa/
 ├── models/README.md          # where fine-tuned weights go (Hugging Face Hub)
 ├── requirements.txt          # runtime
 ├── requirements-dev.txt      # ruff, pytest, pre-commit
-├── pyproject.toml            # ruff and pytest settings
+├── pyproject.toml            # package, ruff and pytest settings
 ├── Makefile                  # setup, reproduce, lint, test
 ├── .github/workflows/lint.yml
 ├── LICENSE, CITATION.cff
@@ -266,6 +267,7 @@ git clone https://github.com/mohinska/mmculture-qa.git
 cd mmculture-qa
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e .            # the mmcqa package from src/, editable
 cp .env.example .env
 ```
 
@@ -274,12 +276,12 @@ cp .env.example .env
 | `HF_TOKEN` | Hugging Face read token ([settings/tokens](https://huggingface.co/settings/tokens)) |
 | `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
-| `WANDB_API_KEY` | optional, Weights & Biases key; empty = tracking off (`shared/tracking.py`). On Kaggle add it in Secrets |
+| `WANDB_API_KEY` | optional, Weights & Biases key; empty = tracking off (`mmcqa/common/tracking.py`). On Kaggle add it in Secrets |
 
 Download data:
 
 ```bash
-python shared/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [--list]
+python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [--list]
 ```
 
 | Argument | Values | Default | Meaning |
@@ -295,15 +297,15 @@ python shared/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [
 
 Generation runs on Kaggle (GPU T4 x2).
 
-Import `t2_text/notebooks/01_baselines.ipynb` (Task 2) or `t1_speech/notebooks/11_cascade.ipynb` (Task 1); they clone the repo, install `requirements.txt` and run:
+Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
 
 ```bash
 # Task 2
-python t2_text/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
+python scripts/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
 # Task 1: ASR
-python t1_speech/run_asr.py --model <asr-model> --split <split>
+python scripts/run_asr.py --model <asr-model> --split <split>
 # Task 1: cascade
-python t1_speech/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
+python scripts/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
 ```
 
 Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1`; `official` only for Qwen2.5-Omni), `--split`, `--n` (`0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
@@ -312,12 +314,12 @@ Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain
 
 Scoring runs locally, in its own venv, apart from the VLM stack. Use the venv from Setup.
 
-Score a preds file with `evaluate(preds_path, "dev")` from `shared/metrics.py` (see `t2_text/notebooks/01_baselines.ipynb`, section Scoring).
+Score a preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see `notebooks/20_baselines.ipynb`, section Scoring).
 
 ### Submitting
 
 1. Run the model on the split to submit (devtest or test) with `--n 0` (all items), see Running models.
-2. `python shared/make_submission.py --preds preds/<file>.jsonl` writes `submissions/<name>/prediction.zip` and runs the official format checker.
+2. `python scripts/make_submission.py --preds preds/<file>.jsonl` writes `submissions/<name>/prediction.zip` and runs the official format checker.
 
 ### Outputs
 
@@ -332,7 +334,7 @@ Score a preds file with `evaluate(preds_path, "dev")` from `shared/metrics.py` (
 
 - **Seed:** dev subsets come from `load_split(..., n=200, seed=0)` over sorted ids, so Task 1 and Task 2 score the same
   200 items. Generation is greedy (`do_sample=False`, Whisper `num_beams=1`), so reruns give the same answers on the same hardware.
-- **Scoring:** the organizers' scorer is vendored unchanged in `shared/official_scorer/`; the BERTScore model
+- **Scoring:** the organizers' scorer is vendored unchanged in `utils/official_scorer/`; the BERTScore model
   (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
   in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
 - **Environments:** generation on Kaggle (Linux, 2x T4); ASR, scoring and analysis on macOS (Apple Silicon).
@@ -356,7 +358,7 @@ pytest                                  # tests/: data loading, WER, submission 
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
-| Claude (Claude Code) | coding assistant for scripts in `shared/`, `t1_speech/`, `t2_text/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
+| Claude (Claude Code) | coding assistant for code in `src/mmcqa/` and `scripts/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
 | Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
 | _(add other tools, e.g. ChatGPT, Copilot)_ | | |
 
@@ -368,8 +370,8 @@ results and the submission.
 
 | Member | Contribution | Responsible for |
 |---|---|---|
-| Maryna Ohinska | 50% _(to confirm)_ | Task 2: `t2_text/`, VLM baselines and prompts, `shared/` data loading, metrics, official scorer wrapper, submission, EDA, README |
-| Yaryna Pechenenko | 50% _(to confirm)_ | Task 1: `t1_speech/`, ASR comparison, cascade and end-to-end runs, speech vs text analysis |
+| Maryna Ohinska | 50% _(to confirm)_ | Task 2: `mmcqa/t2_text/`, VLM baselines and prompts, `mmcqa/common/` data loading, metrics, official scorer wrapper, submission, EDA, README |
+| Yaryna Pechenenko | 50% _(to confirm)_ | Task 1: `mmcqa/t1_speech/`, ASR comparison, cascade and end-to-end runs, speech vs text analysis |
 
 Both members agree with the above distribution. _(to confirm)_
 
@@ -377,7 +379,7 @@ Both members agree with the above distribution. _(to confirm)_
 
 | | License | Notes |
 |---|---|---|
-| Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except `shared/official_scorer/` and `shared/format_checker/`, copied from the organizers |
+| Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except `utils/official_scorer/` and `utils/format_checker/`, copied from the organizers |
 | Data | CC BY-NC, see [`data/README.md`](data/README.md) | not in this repo; non-commercial use only |
 | Fine-tuned adapters (planned) | non-commercial, inherit the data's terms | see [`models/README.md`](models/README.md) |
 | Text, poster, slides | CC BY 4.0 | |

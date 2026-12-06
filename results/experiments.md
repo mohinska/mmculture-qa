@@ -44,5 +44,5 @@ under 1%. The real test audio will be harder, so this gap is a lower bound.
 ## Next
 
 - Few-shot prompting with train examples
-- LoRA fine-tuning on train (tracking: `shared/tracking.py`)
+- LoRA fine-tuning on train (tracking: `mmcqa/common/tracking.py`)
 - Audio augmentation and our own recordings for Task 1

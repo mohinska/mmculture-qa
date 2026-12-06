@@ -1,22 +1,19 @@
 """Task 2 (image + text question): run a VLM on a split and write preds (no scoring here).
 
-Kaggle:  python t2_text/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --n 5
+Kaggle:  python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --n 5
 Qwen2.5-Omni (official baseline layout, prompt id forced to `official`):
-               python t2_text/run_vlm.py --model Qwen/Qwen2.5-Omni-3B --n 0 --load-4bit
+               python scripts/run_vlm.py --model Qwen/Qwen2.5-Omni-3B --n 0 --load-4bit
 Resumable: ids already in the preds file are skipped. Needs no gold answers, so --split devtest works.
 """
 
 import argparse
 import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shared"))
 
 from tqdm import tqdm
 
-from data import load_jsonl, load_split, preds_path, require_media, save_jsonl, save_run_meta
-from prompts import OFFICIAL, PROMPTS
-from vlm import MAX_NEW_TOKENS, add_model_args, answer_vlm, load_vlm, quant_config, run_settings
+from mmcqa.common.data import load_jsonl, load_split, preds_path, require_media, save_jsonl, save_run_meta
+from mmcqa.t2_text.prompts import OFFICIAL, PROMPTS
+from mmcqa.t2_text.vlm import MAX_NEW_TOKENS, add_model_args, answer_vlm, load_vlm, quant_config, run_settings
 
 # Qwen2.5-Omni expects its own system identity (copied from the official baseline).
 OMNI_SYSTEM = (
@@ -118,4 +115,4 @@ for row in tqdm(rows):
         pred = ""
     save_jsonl([{"id": row["id"], "answer": pred, "lang": row["lang"]}], out, append=True)
 
-print(f"done: {out}. Score it locally with evaluate() (t2_text/notebooks/01_baselines.ipynb).")
+print(f"done: {out}. Score it locally with evaluate() (notebooks/20_baselines.ipynb).")

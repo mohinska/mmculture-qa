@@ -1,14 +1,14 @@
 """Task 1 (image + spoken question): transcribe the audio with Whisper and write asr/.
 
-Kaggle:  python t1_speech/run_asr.py --split dev
+Kaggle:  python scripts/run_asr.py --split dev
 Names prompt (own file):
-    python t1_speech/run_asr.py --initial-prompt "Petra, Souq Waqif" --tag whisper-large-v3-turbo+names
+    python scripts/run_asr.py --initial-prompt "Petra, Souq Waqif" --tag whisper-large-v3-turbo+names
 Resumable: ids already in the asr file are skipped.
 """
 
 import argparse
 
-from speech import DEFAULT_ASR, asr_summary, default_backend, run_asr, wer_refs
+from mmcqa.t1_speech.speech import DEFAULT_ASR, asr_summary, default_backend, run_asr, wer_refs
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default=DEFAULT_ASR, help="key of ASR_MODELS in speech.py")

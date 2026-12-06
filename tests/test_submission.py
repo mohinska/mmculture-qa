@@ -1,4 +1,4 @@
-"""shared/format_checker: the leaderboard's own submission parser accepts our preds format."""
+"""utils/format_checker: the leaderboard's own submission parser accepts our preds format."""
 
 import pytest
 
