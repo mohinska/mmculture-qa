@@ -1,6 +1,6 @@
 # Experiment log
 
-Every run, including the ones we dropped. Numbers are from `results/*.json` (official scorer, BERTScore F1 with the
+Every run, including the ones we dropped. Numbers are from `results/<task>/*.json` (official scorer, BERTScore F1 with the
 leaderboard model). Dev runs use the same 200-item subset (`n=200, seed=0`) unless `n` says otherwise.
 New run = new row and a new results file; nothing is overwritten.
 

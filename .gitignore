@@ -7,8 +7,8 @@ data/*
 !data/README.md
 models/*
 !models/README.md
-asr/
-preds/
+/asr/
+/preds/
 
 # python / jupyter / os
 __pycache__/
@@ -21,3 +21,4 @@ __pycache__/
 tasks/
 CLAUDE.md
 submissions/
+.claude/

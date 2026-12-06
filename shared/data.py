@@ -2,11 +2,14 @@
 
 Paths come from .env (copy .env.example).
 """
+
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import random
+import subprocess
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,12 +20,13 @@ REPO = Path(__file__).resolve().parent.parent
 load_dotenv(REPO / ".env")
 
 ROOT = Path(os.environ.get("MMCQA_ROOT") or REPO).expanduser()  # folder with data/ (default: repo)
-OUT = Path(os.environ.get("MMCQA_OUT") or ROOT).expanduser()    # where asr/ and preds/ go
+OUT = Path(os.environ.get("MMCQA_OUT") or ROOT).expanduser()  # where asr/ and preds/ go
 
 DATA = ROOT / "data"
 ASR_DIR = OUT / "asr"
 PREDS_DIR = OUT / "preds"
-RESULTS_DIR = REPO / "results"  # committed to git
+RESULTS_DIR = REPO / "results"  # committed to git; one subfolder per task, see results/README.md
+RESULT_TASKS = ("t1_speech_cascade", "t1_speech_e2e", "t2_text")  # preds file names start with one of these
 
 LANG = "en"
 REGION = "mena"
@@ -43,7 +47,22 @@ def preds_path(task: str, split: str, model: str, prompt_id: str) -> Path:
     return PREDS_DIR / f"{task}_{split}_{LANG}_{model}_{prompt_id}.jsonl"
 
 
+def result_path(preds_file: str | Path) -> Path:
+    """results/<task>/<preds name>.json: the metrics file that evaluate() writes for a preds file."""
+    stem = Path(preds_file).name.removesuffix(".jsonl")
+    task = next((t for t in RESULT_TASKS if stem.startswith(t + "_")), None)
+    if task is None:
+        raise ValueError(f"{stem}: preds file name must start with one of {RESULT_TASKS}")
+    return RESULTS_DIR / task / f"{stem}.json"
+
+
+def meta_path(preds_file: str | Path) -> Path:
+    """<preds name>.meta.json next to the preds file: the settings of the run that wrote it."""
+    return Path(preds_file).with_suffix(".meta.json")
+
+
 # ---------------------------------------------------------------- jsonl
+
 
 def load_jsonl(path: str | Path) -> list[dict]:
     with open(path, encoding="utf-8") as f:
@@ -53,8 +72,10 @@ def load_jsonl(path: str | Path) -> list[dict]:
 def require_answers(rows: list[dict], path: str | Path) -> None:
     """Preds files must use the key `answer`. A row with answer None or "" is an empty answer."""
     if rows and not any("answer" in r for r in rows):
-        raise ValueError(f"{path}: no row has an `answer` key; this is the old `pred` format. "
-                         "Convert it with the command in tasks/sdd/task-12-convert.md")
+        raise ValueError(
+            f"{path}: no row has an `answer` key; this is the old `pred` format. "
+            'Rename the key: each row must be {"id", "answer", "lang"}'
+        )
 
 
 def save_jsonl(rows: list[dict], path: str | Path, append: bool = False) -> None:
@@ -66,7 +87,45 @@ def save_jsonl(rows: list[dict], path: str | Path, append: bool = False) -> None
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+# ---------------------------------------------------------------- run settings
+
+
+def git_commit() -> str | None:
+    """Short hash of the repo HEAD, or None outside git (e.g. a Kaggle copy without .git)."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True)
+    except OSError:
+        return None
+    return out.stdout.strip() or None
+
+
+def save_run_meta(preds_file: str | Path, settings: dict, n_done: int = 0) -> dict:
+    """Writes <preds name>.meta.json, or checks it when resuming. Returns the meta dict.
+
+    settings: everything that changes the answers (model id, prompt id, max_new_tokens, dtype, 4-bit, ...).
+    A resume with other settings raises, so a 4-bit and an fp16 run never end up in one preds file.
+    n_done: rows already in the preds file; > 0 without a meta file means those rows' settings are unknown.
+    """
+    path = meta_path(preds_file)
+    if path.exists():
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        changed = {k: (meta["settings"].get(k), v) for k, v in settings.items() if meta["settings"].get(k) != v}
+        if changed:
+            raise ValueError(
+                f"{Path(preds_file).name} was written with other settings (old, new): {changed}. "
+                "Use another model/prompt name for this run."
+            )
+        return meta
+    meta = {"settings": settings, "git_commit": git_commit(), "date": dt.date.today().isoformat()}
+    if n_done:
+        meta["rows_before_meta"] = n_done  # written by an older script: settings of these rows not recorded
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    return meta
+
+
 # ---------------------------------------------------------------- data
+
 
 def _resolve(rel: str) -> Path:
     """jsonl stores media as "images/<id>.jpg"; HF zips unpack under data/archives/."""
@@ -79,8 +138,7 @@ def _resolve(rel: str) -> Path:
     return DATA / "archives" / p
 
 
-def load_split(task: str = "qa", split: str = "dev",
-               n: int | None = None, seed: int = 0) -> list[dict]:
+def load_split(task: str = "qa", split: str = "dev", n: int | None = None, seed: int = 0) -> list[dict]:
     """task: "qa" | "sqa". Returns dataset rows with absolute image_path / audio_path.
 
     n: random subset with a fixed seed. Sampling is done over sorted ids,
@@ -127,3 +185,12 @@ def check_media(rows: list[dict]) -> dict:
         bad = [p for p in paths if not os.path.isfile(p) or os.path.getsize(p) == 0]
         report[key] = {"total": len(paths), "missing": len(bad), "examples": bad[:3]}
     return report
+
+
+def require_media(rows: list[dict]) -> None:
+    """Raises before a long run if any image or audio file of `rows` is missing or empty."""
+    report = check_media(rows)
+    missing = sum(r["missing"] for r in report.values())
+    if missing:
+        examples = [p for r in report.values() for p in r["examples"]]
+        raise FileNotFoundError(f"{missing} media files missing or empty, e.g. {examples}. Run shared/download_data.py")

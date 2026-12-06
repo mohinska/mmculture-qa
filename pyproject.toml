@@ -13,6 +13,10 @@ target-version = "py310"
 # copied from the task organizers, kept byte-identical to upstream
 extend-exclude = ["shared/official_scorer", "shared/format_checker"]
 
+[tool.ruff.format]
+# notebooks are committed with outputs; formatting them would rewrite every cell for no gain
+exclude = ["*.ipynb"]
+
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 
@@ -22,6 +26,8 @@ select = ["E", "F", "W", "I", "B", "UP"]
 "t2_text/*.py" = ["E402"]
 # prompt strings: wrapping a line would change the prompt and break old preds
 "t2_text/prompts.py" = ["E501"]
+# notebooks: exploratory cells, long display lines and `a; b` plot calls are fine; imports after sys.path setup
+"*.ipynb" = ["E402", "E501", "E701", "E702"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["data", "metrics", "tracking", "speech", "prompts", "vlm", "submission_io"]
