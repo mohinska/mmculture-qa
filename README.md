@@ -148,7 +148,7 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 ## Results
 
-Numbers below come from `results/*.json` (official scorer). Most runs use the fixed dev subset
+Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
 to beat; the **selected** configuration for both tasks is Qwen3-VL-4B-Instruct with the `gold_style_v1` prompt.
 Every run, including rejected ones: [`results/experiments.md`](results/experiments.md).
@@ -224,6 +224,7 @@ mmculture-qa/
 │   └── notebooks/00_EDA.ipynb
 ├── t2_text/                  # Task 2, Textual VQA
 │   ├── prompts.py            #   plain, gold_style_v1, official
+│   ├── vlm.py                #   load_vlm(), answer_vlm(): shared with the Task 1 cascade
 │   ├── run_vlm.py            #   VLM on a split → preds/ (Kaggle)
 │   └── notebooks/
 │       ├── 01_baselines.ipynb       # zero-shot baselines, scoring
@@ -236,9 +237,9 @@ mmculture-qa/
 │       ├── 10_asr_whisper.ipynb
 │       ├── 11_cascade.ipynb
 │       └── 12_speech_vs_text.ipynb
-├── tests/                    # pytest: data loading, WER, submission format
-├── results/                  # metrics (.json) per run, README.md, experiments.md
-├── docs/                     # proposal/, slides/, poster/, CONTRIBUTING.md
+├── tests/                    # pytest: data loading, WER, submission format, no copied code
+├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
+├── docs/                     # proposal/, slides/, poster/
 ├── data/README.md            # data card (the data itself is gitignored)
 ├── models/README.md          # where fine-tuned weights go (Hugging Face Hub)
 ├── requirements.txt          # runtime
@@ -323,8 +324,9 @@ Score a preds file with `evaluate(preds_path, "dev")` from `shared/metrics.py` (
 | File | What it is |
 |---|---|
 | `preds/*.jsonl` | answers, one official submission row per line: `{"id", "answer", "lang"}`. Task, split, model and prompt are in the file name only. |
+| `preds/*.meta.json` | run settings: model id, prompt id, max_new_tokens, dtype, 4-bit, git commit, date. Copied into the result as `run` |
 | `preds/*.scores.jsonl` | per-example official BERTScore: `id, p, r, f1` |
-| `results/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
+| `results/<task>/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
 
 ## Reproducibility
 
@@ -332,31 +334,30 @@ Score a preds file with `evaluate(preds_path, "dev")` from `shared/metrics.py` (
   200 items. Generation is greedy (`do_sample=False`, Whisper `num_beams=1`), so reruns give the same answers on the same hardware.
 - **Scoring:** the organizers' scorer is vendored unchanged in `shared/official_scorer/`; the BERTScore model
   (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
-  in `requirements.txt` to the leaderboard worker's versions. Each `results/*.json` stores the scorer model, revision and date.
+  in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
 - **Environments:** generation on Kaggle (Linux, 2x T4); ASR, scoring and analysis on macOS (Apple Silicon).
   Python version: _(to fill in)_.
 - **Runtime:** _(to fill in: Qwen3-VL-4B on dev n=200 on Kaggle; Whisper turbo on dev on a Mac)_.
 - **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
   train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
-  `results/*.json`.
+  `results/<task>/*.json`.
 
 ## Development
 
 ```bash
 ruff check . && ruff format --check .   # what CI runs (.github/workflows/lint.yml)
 ruff check --fix . && ruff format .     # auto-fix
-pytest                                  # tests/: data loading, WER, submission format
+pytest                                  # tests/: data loading, WER, submission format, no copied code
 ```
 
-`make setup` installs pre-commit hooks that run the same checks on every commit. How we branch, commit and review:
-[`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md).
+`make setup` installs pre-commit hooks that run the same checks on every commit.
 
 ## AI usage
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
 | Claude (Claude Code) | coding assistant for scripts in `shared/`, `t1_speech/`, `t2_text/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
-| Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/*.json` |
+| Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
 | _(add other tools, e.g. ChatGPT, Copilot)_ | | |
 
 **What we didn't delegate:** _(to fill in: e.g. the choice of models and prompts, reading the error analysis, picking

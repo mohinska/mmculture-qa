@@ -5,7 +5,7 @@ PYTHON ?= python3
 VENV   := .venv
 BIN    := $(VENV)/bin
 # preds files to score with `make reproduce` (preds/ is local, generated on Kaggle)
-PREDS  ?= $(wildcard preds/t2_text_dev_en_*.jsonl)
+PREDS  ?= $(filter-out %.scores.jsonl,$(wildcard preds/t2_text_dev_en_*.jsonl))
 
 .PHONY: setup reproduce lint test
 
