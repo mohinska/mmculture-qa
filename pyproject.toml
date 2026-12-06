@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 name = "mmculture-qa"
 version = "0.1.0"
 description = "Spoken and textual cultural VQA for SemEval-2027 Task 6 (MMCultureQA)"
-requires-python = ">=3.11,<3.13"  # tested on 3.11 (Kaggle) and 3.12 (CI); onnxruntime has no 3.15 wheels
+requires-python = ">=3.11,<3.14"  # 3.12 locally and in CI, 3.13 on Kaggle; onnxruntime has no 3.15 wheels
 license = "MIT"
 license-files = ["LICENSE"]
 
