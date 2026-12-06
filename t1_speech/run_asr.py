@@ -1,9 +1,11 @@
 """Task 1 (image + spoken question): transcribe the audio with Whisper and write asr/.
 
 Kaggle:  python t1_speech/run_asr.py --split dev
-Names prompt (own file):  python t1_speech/run_asr.py --initial-prompt "Petra, Souq Waqif" --tag whisper-large-v3-turbo+names
+Names prompt (own file):
+    python t1_speech/run_asr.py --initial-prompt "Petra, Souq Waqif" --tag whisper-large-v3-turbo+names
 Resumable: ids already in the asr file are skipped.
 """
+
 import argparse
 
 from speech import DEFAULT_ASR, asr_summary, default_backend, run_asr, wer_refs
@@ -20,8 +22,15 @@ ap.add_argument("--batch-size", type=int, default=16)
 args = ap.parse_args()
 
 print("backend:", args.backend or default_backend())
-path = run_asr(args.split, model=args.model, n=args.n or None, seed=args.seed,
-               backend=args.backend, initial_prompt=args.initial_prompt, tag=args.tag,
-               batch_size=args.batch_size)
-if wer_refs(args.split):    # WER is our own analysis; splits without text questions get none
+path = run_asr(
+    args.split,
+    model=args.model,
+    n=args.n or None,
+    seed=args.seed,
+    backend=args.backend,
+    initial_prompt=args.initial_prompt,
+    tag=args.tag,
+    batch_size=args.batch_size,
+)
+if wer_refs(args.split):  # WER is our own analysis; splits without text questions get none
     print(asr_summary(path, args.split))

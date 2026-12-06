@@ -20,9 +20,11 @@ select = ["E", "F", "W", "I", "B", "UP"]
 # scripts add shared/ to sys.path before importing from it
 "t1_speech/*.py" = ["E402"]
 "t2_text/*.py" = ["E402"]
+# prompt strings: wrapping a line would change the prompt and break old preds
+"t2_text/prompts.py" = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["data", "metrics", "tracking", "speech", "prompts", "submission_io"]
+known-first-party = ["data", "metrics", "tracking", "speech", "prompts", "vlm", "submission_io"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -11,6 +11,7 @@ Usage:
 
 Auth: the dataset may be gated. Put HF_TOKEN=... in .env or run `huggingface-cli login`.
 """
+
 import argparse
 import fnmatch
 import os
@@ -40,8 +41,12 @@ def patterns(split: str, task: str) -> list[str]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("splits", nargs="*", default=["dev"], help="train / dev / devtest (default: dev)")
-    ap.add_argument("--task", choices=["qa", "sqa", "all"], default="all",
-                    help="qa = text VQA, sqa = spoken VQA, all = both (default)")
+    ap.add_argument(
+        "--task",
+        choices=["qa", "sqa", "all"],
+        default="all",
+        help="qa = text VQA, sqa = spoken VQA, all = both (default)",
+    )
     ap.add_argument("--no-media", action="store_true", help="jsonl only, skip image / audio zips")
     ap.add_argument("--list", action="store_true", help="only print files in the HF repo")
     args = ap.parse_args()
@@ -53,13 +58,11 @@ def main() -> None:
         print("\n".join(files))
         return
 
-    wanted = sorted({f for s in args.splits for p in patterns(s, args.task)
-                     for f in files if fnmatch.fnmatch(f, p)})
+    wanted = sorted({f for s in args.splits for p in patterns(s, args.task) for f in files if fnmatch.fnmatch(f, p)})
     if args.no_media:
         wanted = [f for f in wanted if not f.endswith(".zip")]
     if not wanted:
-        sys.exit(f"Nothing matched for splits={args.splits}, task={args.task}. "
-                 "Run with --list and fix patterns().")
+        sys.exit(f"Nothing matched for splits={args.splits}, task={args.task}. Run with --list and fix patterns().")
 
     DATA.mkdir(parents=True, exist_ok=True)
     for f in wanted:

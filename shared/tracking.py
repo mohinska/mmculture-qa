@@ -1,4 +1,4 @@
-"""Optional Weights & Biases tracking. Proposed as shared/tracking.py (not committed).
+"""Optional Weights & Biases tracking.
 
 Off unless WANDB_API_KEY is set (in .env on the Mac, or as a Kaggle secret).
 Without a key every call is a no-op, so nothing breaks for whoever doesn't use wandb.
