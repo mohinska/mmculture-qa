@@ -198,6 +198,9 @@ For Spoken VQA, the train and dev audio is synthetic while the test audio is rea
 
 ## Quick start
 
+Needs Python 3.11 or 3.12 (`brew install python@3.12` on a Mac): faster-whisper depends on onnxruntime, which
+has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup PYTHON=python3.11` for 3.11).
+
 ```bash
 git clone https://github.com/mohinska/mmculture-qa.git && cd mmculture-qa
 make setup                 # .venv, requirements + dev tools, pre-commit hooks, .env from .env.example
@@ -265,7 +268,7 @@ mmculture-qa/
 ```bash
 git clone https://github.com/mohinska/mmculture-qa.git
 cd mmculture-qa
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate   # Python 3.11 or 3.12
 pip install -r requirements.txt
 pip install -e .            # the mmcqa package from src/, editable
 cp .env.example .env

@@ -1,7 +1,8 @@
 # Shortcuts. `setup` and `reproduce` are the two targets the course template asks for;
 # `lint` and `test` run the same checks as CI.
 
-PYTHON ?= python3
+# 3.11 or 3.12 (see requires-python in pyproject.toml): faster-whisper needs onnxruntime, not built for 3.15 yet
+PYTHON ?= python3.12
 VENV   := .venv
 BIN    := $(VENV)/bin
 # preds files to score with `make reproduce` (preds/ is local, generated on Kaggle)
@@ -10,7 +11,8 @@ PREDS  ?= $(filter-out %.scores.jsonl,$(wildcard preds/t2_text_dev_en_*.jsonl))
 .PHONY: setup reproduce lint test
 
 setup: ## Create .venv, install runtime + dev deps and the mmcqa package (editable), pre-commit hooks, .env
-	$(PYTHON) -m venv $(VENV)
+	test -x $(BIN)/python || $(PYTHON) -m venv $(VENV)
+	$(BIN)/python -c "import sys; v = sys.version_info[:2]; sys.exit(0 if (3, 11) <= v <= (3, 12) else f'.venv has Python {v}, need 3.11 or 3.12: rm -rf .venv && make setup')"
 	$(BIN)/pip install --upgrade pip
 	$(BIN)/pip install -r requirements.txt -r requirements-dev.txt
 	$(BIN)/pip install -e .
