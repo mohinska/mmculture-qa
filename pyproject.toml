@@ -2,7 +2,7 @@
 # Dependencies stay in requirements.txt (pinned for the leaderboard scorer), so none are listed here.
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]  # SPDX license string
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,7 +10,8 @@ name = "mmculture-qa"
 version = "0.1.0"
 description = "Spoken and textual cultural VQA for SemEval-2027 Task 6 (MMCultureQA)"
 requires-python = ">=3.11,<3.13"  # tested on 3.11 (Kaggle) and 3.12 (CI); onnxruntime has no 3.15 wheels
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

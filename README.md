@@ -205,7 +205,8 @@ has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup P
 git clone https://github.com/mohinska/mmculture-qa.git && cd mmculture-qa
 make setup                 # .venv, requirements + dev tools, pre-commit hooks, .env from .env.example
 # put your Hugging Face read token into HF_TOKEN in .env
-source .venv/bin/activate
+source .venv/bin/activate   # in every new terminal; then `python` is the venv's 3.12
+python scripts/download_data.py dev devtest train   # data/ (needs HF_TOKEN); --task qa = Task 2 only, no audio
 make test                  # unit tests, no data needed
 make reproduce             # downloads dev, scores preds/t2_text_dev_en_*.jsonl into results/
 ```
@@ -273,6 +274,9 @@ pip install -r requirements.txt
 pip install -e .            # the mmcqa package from src/, editable
 cp .env.example .env
 ```
+
+`source .venv/bin/activate` again in every new terminal (or select `.venv` as the Jupyter kernel). Without it,
+`python` is not found or is the system one.
 
 | `.env` variable | Meaning |
 |---|---|
