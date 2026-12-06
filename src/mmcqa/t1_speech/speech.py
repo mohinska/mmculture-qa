@@ -161,10 +161,13 @@ def _key(row: dict) -> tuple:
 
 
 def wer_refs(split: str) -> dict:
-    """id -> text question from qa (the WER reference)."""
+    """(id, row_idx) -> text question from qa (the WER reference).
+
+    Keyed by row, not id: id is the image hash, and one image can have several questions.
+    """
     if not split_path("qa", split).exists():
         return {}
-    return {r["id"]: r["question"] for r in load_split("qa", split)}
+    return {_key(r): r["question"] for r in load_split("qa", split)}
 
 
 def run_asr(
@@ -213,8 +216,8 @@ def run_asr(
                 "backend": backend,
                 "transcript": t,
             }
-            if r["id"] in refs:
-                rec["wer"] = round(wer_one(t, refs[r["id"]]), 4)
+            if _key(r) in refs:
+                rec["wer"] = round(wer_one(t, refs[_key(r)]), 4)
             recs.append(rec)
         save_jsonl(recs, out, append=True)
         k = i + len(batch)
@@ -228,13 +231,13 @@ def asr_summary(path: str | Path, split: str = "dev") -> dict:
     path = Path(path)
     recs = load_jsonl(path)
     refs = wer_refs(split)
-    recs = [r for r in recs if r["id"] in refs]
-    per = [r.get("wer", wer_one(r["transcript"], refs[r["id"]])) for r in recs]
+    recs = [r for r in recs if _key(r) in refs]
+    per = [r.get("wer", wer_one(r["transcript"], refs[_key(r)])) for r in recs]
     res = {
         "asr": path.name,
         "split": split,
         "n": len(recs),
-        "wer_corpus": round(wer([r["transcript"] for r in recs], [refs[r["id"]] for r in recs]), 4),
+        "wer_corpus": round(wer([r["transcript"] for r in recs], [refs[_key(r)] for r in recs]), 4),
         "wer_mean": round(sum(per) / max(len(per), 1), 4),
         "share_wer0": round(sum(w == 0 for w in per) / max(len(per), 1), 4),
         "share_wer_gt_0.25": round(sum(w > 0.25 for w in per) / max(len(per), 1), 4),
