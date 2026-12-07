@@ -21,8 +21,8 @@ setup: ## Create .venv, install runtime + dev deps and the mmcqa package (editab
 
 reproduce: ## Download dev and score the preds files into results/ (one PREDS=... file or all t2_text dev preds)
 	$(BIN)/python scripts/download_data.py dev --task qa --no-media
-	@test -n "$(PREDS)" || (echo "No preds files. Generate them on Kaggle (README: Usage) or pass PREDS=..."; exit 1)
-	for p in $(PREDS); do \
+	@test -n "$(strip $(PREDS))" || (echo "No preds files. Generate them on Kaggle (README: Usage) or pass PREDS=..."; exit 1)
+	for p in $(strip $(PREDS)); do \
 		$(BIN)/python -c "import sys; from mmcqa.common.metrics import evaluate; r = evaluate(sys.argv[1], 'dev'); print(sys.argv[1], r['n'], round(r['bertscore_f1'], 4))" $$p; \
 	done
 

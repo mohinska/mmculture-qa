@@ -1,0 +1,61 @@
+{
+  "result": [
+    {
+      "en": {
+        "BERTScore-F1": 0.824492,
+        "BERTScore-P": 0.821037,
+        "BERTScore-R": 0.829875,
+        "BLEU": 23.1741,
+        "ROUGE-L": 0.402082,
+        "Coverage": 1.0
+      }
+    }
+  ],
+  "submission_result": {
+    "BERTScore-F1": 0.824492,
+    "BERTScore-P": 0.821037,
+    "BERTScore-R": 0.829875,
+    "BLEU": 23.1741,
+    "ROUGE-L": 0.402082,
+    "Coverage": 1.0
+  },
+  "submission_metadata": {
+    "phase": "dev",
+    "language": "en",
+    "n_items": 200,
+    "n_empty": 0,
+    "duration_s": 5.5,
+    "f1_per_country": {
+      "?": 0.8245
+    }
+  },
+  "preds": "t2_text_dev_en_Qwen3-VL-4B-Instruct_fewshot_length_v1.jsonl",
+  "split": "dev",
+  "n": 200,
+  "n_missing": 800,
+  "bertscore_f1": 0.824492,
+  "bertscore_p": 0.821037,
+  "bertscore_r": 0.829875,
+  "bleu": 23.1741,
+  "rouge_l": 0.402082,
+  "coverage": 1.0,
+  "bertscore_model": "jhu-clsp/mmBERT-base",
+  "bertscore_layer": 17,
+  "bertscore_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82",
+  "date": "2026-12-07",
+  "run": {
+    "settings": {
+      "task": "t2_text",
+      "adapter": null,
+      "model_id": "Qwen/Qwen3-VL-4B-Instruct",
+      "prompt_id": "fewshot_length_v1",
+      "max_new_tokens": 96,
+      "dtype": "float16",
+      "load_4bit": false,
+      "do_sample": false,
+      "seed": 0
+    },
+    "git_commit": "a0a259a",
+    "date": "2026-12-07"
+  }
+}

@@ -10,13 +10,19 @@ New run = new row and a new results file; nothing is overwritten.
 |---|---:|---:|---:|---:|---|
 | Qwen2.5-Omni-3B 4-bit, official prompt (organizers' baseline) | 1000 | 0.7396 | 9.67 | 0.251 | **baseline bar** |
 | Qwen3-VL-4B-Instruct, `plain` | 200 | 0.7328 | 5.61 | 0.233 | rejected: below baseline, answers too long for the gold style |
-| Qwen3-VL-4B-Instruct, `gold_style_v1` | 200 | **0.7914** | 16.63 | 0.323 | **selected** |
+| Qwen3-VL-4B-Instruct, `gold_style_v1` | 200 | 0.7914 | 16.63 | 0.323 | base for the prompts below |
 | Qwen3-VL-8B-Instruct, `plain` | 200 | 0.7249 | 5.22 | 0.210 | rejected |
 | Qwen3-VL-8B-Instruct, `gold_style_v1` | 200 | 0.7881 | 16.38 | 0.328 | rejected: 2x the size, no gain over 4B |
 | Gemma 3 4B (bfloat16), `plain` | 200 | 0.7070 | 5.06 | 0.204 | rejected |
 | Gemma 3 4B (bfloat16), `gold_style_v1` | 200 | 0.7690 | 10.22 | 0.273 | rejected: same size as Qwen3-VL-4B, 0.02 lower |
+| Qwen3-VL-4B-Instruct, `length_v1` | 200 | 0.7995 | 17.62 | 0.348 | rejected: +0.008, below few-shot |
+| Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
+| Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
 
-All runs: Kaggle T4 x2, greedy, float16 unless noted, `notebooks/20_baselines.ipynb` on the `src/mmcqa` code.
+All runs: Kaggle T4 x2, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
+the `length_v1` and `fewshot*` prompts in `notebooks/23_fewshot_length.ipynb`. `length_v1` asks for about N words, N = median
+gold length of the 10 most similar train questions (TF-IDF over the question); `fewshot_v1` adds the 3 most similar train
+questions with their gold answers as text (no images); `fewshot_length_v1` does both.
 
 ### Submissions (`devtest`, scored on EvalAI)
 
@@ -28,7 +34,10 @@ Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2
 
 **Takeaways.** The prompt matters more than the model: `gold_style_v1` (one or two sentences, about 20-30 words, like
 the gold answers) adds 0.06 F1 to every model; with `plain` the answers are 2-3x longer (median 66-71 words vs 24-34).
-Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3). The best run beats the official baseline by 0.05.
+Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3). Train examples in the prompt add another 0.02, and with a
+per-question length target 0.033 (0.8245): the median answer length stays at 24-25 words, but answers follow the gold
+length per question more closely (mean gap 6.0 words vs 7.0) and reuse the gold phrasing (BLEU 23.2 vs 16.6). The best run
+beats the official baseline by 0.085.
 
 ## Task 1: Spoken VQA
 
@@ -54,6 +63,5 @@ under 1%. The real test audio will be harder, so this gap is a lower bound.
 
 ## Next
 
-- Few-shot prompting with train examples
 - LoRA fine-tuning on train (tracking: `mmcqa/common/tracking.py`)
 - Audio augmentation and our own recordings for Task 1

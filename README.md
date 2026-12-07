@@ -150,7 +150,8 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
-to beat; the **selected** configuration for both tasks is Qwen3-VL-4B-Instruct with the `gold_style_v1` prompt.
+to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with the `fewshot_length_v1` prompt; the Task 1
+cascade uses the same model with `gold_style_v1`.
 Every run, including rejected ones: [`results/experiments.md`](results/experiments.md).
 
 ### Task 2 results on `dev`
@@ -158,7 +159,10 @@ Every run, including rejected ones: [`results/experiments.md`](results/experimen
 | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---|---:|---:|---:|
 | Qwen3-VL-4B-Instruct | plain | 0.7328 | 5.61 | 0.233 |
-| Qwen3-VL-4B-Instruct | gold_style_v1 | **0.7914** | 16.63 | 0.323 |
+| Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7914 | 16.63 | 0.323 |
+| Qwen3-VL-4B-Instruct | length_v1 | 0.7995 | 17.62 | 0.348 |
+| Qwen3-VL-4B-Instruct | fewshot_v1 | 0.8117 | 20.01 | 0.364 |
+| Qwen3-VL-4B-Instruct | fewshot_length_v1 | **0.8245** | 23.17 | 0.402 |
 | Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 |
 | Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 |
 | Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 |
