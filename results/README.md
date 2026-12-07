@@ -19,6 +19,7 @@ Answer scores keep the name of their preds file: `preds/<name>.jsonl` -> `result
 | File | Written by | What it is |
 |---|---|---|
 | `t2_text/t2_text_{split}_en_{model}_{prompt}.json` | `evaluate()` in `mmcqa/common/metrics.py` | official scorer output for Task 2 (BERTScore F1/P/R, BLEU, ROUGE-L, coverage) plus flat keys `bertscore_f1`, `n`, `date`, scorer model and revision |
+| `t2_text/t2_text_devtest_en_{model}_{prompt}.json` | by hand, from EvalAI My Submissions | devtest leaderboard score of a submission (answers are hidden, so no local scoring) |
 | `t1_speech_cascade/t1_speech_cascade_{split}_en_{asr}+{model}_{prompt}.json` | `evaluate()` | same, Task 1 cascade (ASR transcript → VLM) |
 | `t1_speech_e2e/t1_speech_e2e_{split}_en_{model}_{prompt}.json` | `evaluate()` | same, Task 1 end-to-end audio model. `+firstline` = answers cut at the first newline |
 | `asr/asr_{split}_en_{asr}.json` | `asr_summary()` in `mmcqa/t1_speech/speech.py` (notebook 10) | corpus and mean WER, share of exact transcripts |

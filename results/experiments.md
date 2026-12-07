@@ -18,6 +18,14 @@ New run = new row and a new results file; nothing is overwritten.
 
 All runs: Kaggle T4 x2, greedy, float16 unless noted, `notebooks/20_baselines.ipynb` on the `src/mmcqa` code.
 
+### Submissions (`devtest`, scored on EvalAI)
+
+| Run | n | BERTScore F1 | BLEU | ROUGE-L | Note |
+|---|---:|---:|---:|---:|---|
+| Qwen3-VL-4B-Instruct, `gold_style_v1` | 1000 | **0.7947** | 16.10 | 0.330 | first submission; dev 0.7914 (n=200) holds on devtest |
+
+Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2_text/` by hand.
+
 **Takeaways.** The prompt matters more than the model: `gold_style_v1` (one or two sentences, about 20-30 words, like
 the gold answers) adds 0.06 F1 to every model; with `plain` the answers are 2-3x longer (median 66-71 words vs 24-34).
 Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3). The best run beats the official baseline by 0.05.

@@ -165,6 +165,14 @@ Every run, including rejected ones: [`results/experiments.md`](results/experimen
 | Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 |
 | Qwen2.5-Omni-3B (official baseline) | official | 0.7396 | 9.67 | 0.251 |
 
+### Task 2 results on `devtest` (EvalAI leaderboard)
+
+Scored by the organizers on EvalAI (hidden answers, all 1000 items).
+
+| Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
+|---|---|---:|---:|---:|
+| Qwen3-VL-4B-Instruct | gold_style_v1 | **0.7947** | 16.10 | 0.330 |
+
 ### Task 1 results on `dev`
 
 | System | BERTScore-F1 | WER |
