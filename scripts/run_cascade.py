@@ -4,7 +4,7 @@ Same model loading, prompt and generation as Task 2 (mmcqa.t2_text.vlm);
 only the question comes from asr/ instead of the text file.
 
 Kaggle:  python scripts/run_cascade.py --model Qwen/Qwen3-VL-4B-Instruct --n 200
-Needs asr/{split}_en_{asr}.jsonl (python scripts/run_asr.py --split dev).
+Needs asr/{split}_en_{asr}.jsonl with every id of the subset (python scripts/run_asr.py --split dev, same --n).
 Resumable: ids already in the preds file are skipped.
 """
 
@@ -29,10 +29,10 @@ if "Omni" in args.model:
     sys.exit("Qwen2.5-Omni takes the audio itself: that is the end-to-end run, not the cascade")
 asr_file = asr_path(args.split, args.asr)
 if not asr_file.exists():
-    sys.exit(f"{asr_file} not found. Run: python scripts/run_asr.py --split {args.split}")
+    sys.exit(f"{asr_file} not found. Run: python scripts/run_asr.py --split {args.split} --n {args.n}")
 
-name = f"{ASR_SHORT.get(args.asr, args.asr)}+{args.model.split('/')[-1]}"
-out = preds_path("t1_speech_cascade", args.split, name, args.prompt_id)
+model_short = f"{ASR_SHORT.get(args.asr, args.asr)}+{args.model.split('/')[-1]}"
+out = preds_path("t1_speech_cascade", args.split, model_short, args.prompt_id)
 done = {r["id"] for r in load_jsonl(out)} if out.exists() else set()
 rows = [r for r in cascade_inputs(asr_file, args.split, n=args.n or None) if r["id"] not in done]
 require_media(rows)

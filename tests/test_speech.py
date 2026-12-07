@@ -1,4 +1,4 @@
-"""mmcqa.t1_speech.speech: ASR resume logic, WER summary, cascade inputs, name check. No audio model is loaded."""
+"""mmcqa.t1_speech.speech: ASR resume and run settings, WER summary, cascade inputs, name check. No model is loaded."""
 
 import pytest
 
@@ -58,9 +58,31 @@ def test_cascade_inputs_swap_question_for_transcript(fake_data, tmp_path):
     asr_file = tmp_path / "asr.jsonl"
     data.save_jsonl([{"id": "img0", "transcript": "heard question"}], asr_file)
 
-    rows = speech.cascade_inputs(asr_file, "dev")
+    rows = speech.cascade_inputs(asr_file, "dev", allow_missing=True)
 
     assert [(r["id"], r["question"], r["question_text"]) for r in rows] == [("img0", "heard question", "q0")]
+
+
+def test_cascade_inputs_fail_on_a_missing_transcript(fake_data, tmp_path):
+    asr_file = tmp_path / "asr.jsonl"
+    data.save_jsonl([{"id": "img0", "transcript": "heard question"}], asr_file)
+
+    with pytest.raises(ValueError, match="no transcript"):
+        speech.cascade_inputs(asr_file, "dev")
+
+
+def test_run_asr_refuses_to_resume_with_another_backend(fake_asr):
+    speech.run_asr("dev", model="whisper-small.en", backend="ct2", n=2)
+
+    with pytest.raises(ValueError, match="other settings"):
+        speech.run_asr("dev", model="whisper-small.en", backend="mlx")
+
+
+def test_asr_summary_reuses_the_stored_wer(fake_asr, monkeypatch):
+    out = speech.run_asr("dev", model="whisper-small.en", backend="ct2")
+    monkeypatch.setattr(speech, "wer_one", lambda hyp, ref: pytest.fail("wer recomputed"))
+
+    assert speech.asr_summary(out, "dev")["n"] == 6
 
 
 @pytest.mark.parametrize(("w", "name"), [(0, "0"), (0.05, "(0, .10]"), (0.25, "(.10, .25]"), (0.9, "> .50")])

@@ -1,9 +1,10 @@
 """Task 1 (image + spoken question): transcribe the audio with Whisper and write asr/.
 
-Kaggle:  python scripts/run_asr.py --split dev
+Quick check:  python scripts/run_asr.py --split dev          (200 ids, the --n default)
+Full split:   python scripts/run_asr.py --split dev --n 0
 Names prompt (own file):
     python scripts/run_asr.py --initial-prompt "Petra, Souq Waqif" --tag whisper-large-v3-turbo+names
-Resumable: ids already in the asr file are skipped.
+Resumable: rows already in the asr file are skipped.
 """
 
 import argparse
@@ -13,7 +14,7 @@ from mmcqa.t1_speech.speech import DEFAULT_ASR, asr_summary, default_backend, ru
 ap = argparse.ArgumentParser()
 ap.add_argument("--model", default=DEFAULT_ASR, help="key of ASR_MODELS in speech.py")
 ap.add_argument("--split", default="dev")
-ap.add_argument("--n", type=int, default=0, help="subset size; 0 = full split")
+ap.add_argument("--n", type=int, default=200, help="subset size (seed --seed); 0 = full split")
 ap.add_argument("--seed", type=int, default=0, help="subset seed (0 = same ids as the T2_Text runs)")
 ap.add_argument("--backend", default=None, choices=["mlx", "ct2", "hf"], help="default: auto")
 ap.add_argument("--initial-prompt", default=None, help="context text for the decoder (mlx / ct2 only)")

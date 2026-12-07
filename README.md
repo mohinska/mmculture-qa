@@ -331,12 +331,12 @@ python scripts/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> -
 python scripts/train_lora.py --name <name> --n <n>
 python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split <split> --n <n>
 # Task 1: ASR
-python scripts/run_asr.py --model <asr-model> --split <split>
+python scripts/run_asr.py --model <asr-model> --split <split> --n <n>
 # Task 1: cascade
 python scripts/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
 ```
 
-Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1`; `official` only for Qwen2.5-Omni; the last three need the train jsonl: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (`0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
+Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1`; `official` only for Qwen2.5-Omni; the last three need the train jsonl: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
 
 ### Scoring
 

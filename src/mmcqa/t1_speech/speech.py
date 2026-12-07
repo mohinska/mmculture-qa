@@ -9,9 +9,22 @@ import re
 import sys
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from mmcqa.common.data import LANG, RESULTS_DIR, asr_path, load_jsonl, load_split, save_jsonl, split_path
+from mmcqa.common.data import (
+    LANG,
+    RESULTS_DIR,
+    asr_path,
+    load_jsonl,
+    load_split,
+    save_jsonl,
+    save_run_meta,
+    split_path,
+)
 from mmcqa.common.metrics import normalize, wer, wer_one
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 ASR_MODELS = {
     "whisper-large-v3-turbo": {
@@ -100,12 +113,12 @@ def _load_16k(path: str):
     import soundfile as sf
     from scipy.signal import resample_poly
 
-    x, sr = sf.read(path, dtype="float32", always_2d=True)
-    x = x.mean(axis=1)
-    if sr != 16000:
-        g = gcd(16000, sr)
-        x = resample_poly(x, 16000 // g, sr // g).astype("float32")
-    return x
+    audio, rate = sf.read(path, dtype="float32", always_2d=True)
+    audio = audio.mean(axis=1)
+    if rate != 16000:
+        g = gcd(16000, rate)
+        audio = resample_poly(audio, 16000 // g, rate // g).astype("float32")
+    return audio
 
 
 def transcribe(
@@ -150,14 +163,19 @@ def transcribe(
         gen = {"num_beams": 1, "do_sample": False}
         if not repo.endswith(".en"):
             gen.update(language="en", task="transcribe")
-        res = _hf_pipe(repo)(list(audio_paths), batch_size=batch_size, generate_kwargs=gen)
-        return [r["text"].strip() for r in res]
+        outputs = _hf_pipe(repo)(list(audio_paths), batch_size=batch_size, generate_kwargs=gen)
+        return [o["text"].strip() for o in outputs]
 
     raise ValueError(f"backend must be 'mlx', 'ct2' or 'hf', got {backend!r}")
 
 
 def _key(row: dict) -> tuple:
     return (row["id"], row.get("row_idx"))
+
+
+def _row_wer(rec: dict, ref: str) -> float:
+    """The `wer` stored by run_asr(), computed only when the row has none."""
+    return rec["wer"] if "wer" in rec else wer_one(rec["transcript"], ref)
 
 
 def wer_refs(split: str) -> dict:
@@ -184,6 +202,7 @@ def run_asr(
 
     Resumable: rows already in the file are skipped, results are appended per batch.
     A run with initial_prompt needs its own tag, e.g. "whisper-large-v3-turbo+names".
+    The settings go to <asr name>.meta.json; resuming with another backend or prompt raises.
     """
     if initial_prompt and not tag:
         raise ValueError("initial_prompt changes the experiment: pass a tag, so it gets its own file")
@@ -193,6 +212,8 @@ def run_asr(
     out = asr_path(split, tag or model)
     done = {_key(r) for r in load_jsonl(out)} if out.exists() else set()
     todo = [r for r in rows if _key(r) not in done]
+    settings = {"task": "asr", "model": model, "backend": backend, "initial_prompt": initial_prompt}
+    save_run_meta(out, settings, n_done=len(done))
     print(f"{out.name}: {len(rows)} rows, {len(done)} done, {len(todo)} to go")
 
     t0 = time.time()
@@ -232,8 +253,8 @@ def asr_summary(path: str | Path, split: str = "dev") -> dict:
     recs = load_jsonl(path)
     refs = wer_refs(split)
     recs = [r for r in recs if _key(r) in refs]
-    per = [r.get("wer", wer_one(r["transcript"], refs[_key(r)])) for r in recs]
-    res = {
+    per = [_row_wer(r, refs[_key(r)]) for r in recs]
+    summary = {
         "asr": path.name,
         "split": split,
         "n": len(recs),
@@ -245,21 +266,28 @@ def asr_summary(path: str | Path, split: str = "dev") -> dict:
     out = RESULTS_DIR / "asr" / f"asr_{path.stem}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w") as f:
-        json.dump(res, f, indent=2)
-    return res
+        json.dump(summary, f, indent=2)
+    return summary
 
 
-def cascade_inputs(asr_file: str | Path, split: str = "dev", n: int | None = None, seed: int = 0) -> list[dict]:
+def cascade_inputs(
+    asr_file: str | Path, split: str = "dev", n: int | None = None, seed: int = 0, allow_missing: bool = False
+) -> list[dict]:
     """qa rows with `question` replaced by the transcript; the original is kept in `question_text`.
 
     n, seed: same subset as load_split, so the ids match the T2_Text run.
     On test (no qa file) the sqa rows are used and `question_text` is None.
+    Raises if a row has no transcript, so the cascade never scores fewer ids than T2_Text;
+    allow_missing=True skips those rows instead.
     """
     asr = {r["id"]: r["transcript"] for r in load_jsonl(asr_file)}
     base = load_split("qa" if split_path("qa", split).exists() else "sqa", split, n=n, seed=seed)
     missing = [r["id"] for r in base if r["id"] not in asr]
-    if missing:
-        print(f"cascade_inputs: {len(missing)} of {len(base)} ids have no transcript and are skipped")
+    if missing and not allow_missing:
+        raise ValueError(
+            f"{Path(asr_file).name}: {len(missing)} of {len(base)} ids have no transcript, e.g. {missing[:3]}. "
+            "Finish the ASR run (scripts/run_asr.py, same --split and --n) or pass allow_missing=True"
+        )
     return [{**r, "question_text": r.get("question"), "question": asr[r["id"]]} for r in base if r["id"] in asr]
 
 
@@ -273,6 +301,7 @@ WER_BINS = [
 
 
 def wer_bin(w: float) -> str:
+    """Name of the WER_BINS bin that w falls into."""
     if w == 0:
         return WER_BINS[0][2]
     for lo, hi, name in WER_BINS[1:]:
@@ -281,25 +310,27 @@ def wer_bin(w: float) -> str:
     return WER_BINS[-1][2]
 
 
-def join_t1_t2(asr_file, speech_preds, text_preds, split: str = "dev"):
+def join_t1_t2(
+    asr_file: str | Path, speech_preds: str | Path, text_preds: str | Path, split: str = "dev"
+) -> pd.DataFrame:
     """One row per id scored in both runs: WER, both answers, both BERTScores, delta.
 
     Both preds files must have gone through evaluate() (needs *.scores.jsonl).
     """
     import pandas as pd
 
-    def scored(p):
-        p = Path(p)
-        preds = {r["id"]: r["answer"] for r in load_jsonl(p)}
-        scores = {r["id"]: r["f1"] for r in load_jsonl(p.with_suffix(".scores.jsonl"))}
-        return preds, scores
+    def scored(preds_file: str | Path) -> tuple[dict, dict]:
+        preds_file = Path(preds_file)
+        answers = {r["id"]: r["answer"] for r in load_jsonl(preds_file)}
+        f1 = {r["id"]: r["f1"] for r in load_jsonl(preds_file.with_suffix(".scores.jsonl"))}
+        return answers, f1
 
-    sp, ss = scored(speech_preds)
-    tp, ts = scored(text_preds)
+    speech_answers, speech_f1 = scored(speech_preds)
+    text_answers, text_f1 = scored(text_preds)
     asr = {r["id"]: r for r in load_jsonl(asr_file)}
     gold = {r["id"]: r for r in load_split("qa", split)}
 
-    ids = sorted(set(ss) & set(ts) & set(asr) & set(gold))
+    ids = sorted(set(speech_f1) & set(text_f1) & set(asr) & set(gold))
     df = pd.DataFrame(
         [
             {
@@ -308,12 +339,12 @@ def join_t1_t2(asr_file, speech_preds, text_preds, split: str = "dev"):
                 "country": gold[i].get("country"),
                 "question": gold[i]["question"],
                 "transcript": asr[i]["transcript"],
-                "wer": asr[i].get("wer", wer_one(asr[i]["transcript"], gold[i]["question"])),
+                "wer": _row_wer(asr[i], gold[i]["question"]),
                 "answer": gold[i]["answer"],
-                "pred_text": tp[i],
-                "pred_speech": sp[i],
-                "f1_text": ts[i],
-                "f1_speech": ss[i],
+                "pred_text": text_answers[i],
+                "pred_speech": speech_answers[i],
+                "f1_text": text_f1[i],
+                "f1_speech": speech_f1[i],
             }
             for i in ids
         ]
@@ -324,16 +355,16 @@ def join_t1_t2(asr_file, speech_preds, text_preds, split: str = "dev"):
     return df
 
 
-def wer_bin_table(df):
-    """Mean BERTScore F1 for text vs speech per WER bin."""
+def wer_bin_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Mean BERTScore F1 for text vs speech per WER bin (df from join_t1_t2)."""
     order = [b[2] for b in WER_BINS]
-    t = (
+    table = (
         df.groupby("wer_bin")
         .agg(n=("id", "size"), f1_text=("f1_text", "mean"), f1_speech=("f1_speech", "mean"), delta=("delta", "mean"))
         .reindex([b for b in order if b in set(df["wer_bin"])])
     )
-    t["share"] = t["n"] / t["n"].sum()
-    return t.round(4)
+    table["share"] = table["n"] / table["n"].sum()
+    return table.round(4)
 
 
 _CAP = re.compile(r"\b[A-Z][a-zA-Z'\-]*[a-zA-Z]")
@@ -342,11 +373,11 @@ _CAP = re.compile(r"\b[A-Z][a-zA-Z'\-]*[a-zA-Z]")
 def missed_names(ref: str, hyp: str) -> list[str]:
     """Capitalized words of the reference (except the first word) missing from the transcript."""
     hyp_words = set(normalize(hyp).split())
-    out = []
-    for m in _CAP.finditer(ref or ""):
-        if m.start() == 0:
+    missed = []
+    for match in _CAP.finditer(ref or ""):
+        if match.start() == 0:
             continue
-        w = normalize(m.group())
-        if w and any(x not in hyp_words for x in w.split()):
-            out.append(m.group())
-    return out
+        name = normalize(match.group())
+        if name and any(word not in hyp_words for word in name.split()):
+            missed.append(match.group())
+    return missed
