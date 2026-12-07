@@ -31,7 +31,7 @@ Check: `load_split("sqa", "dev")` returns 1000 rows and `check_media()` reports 
 |---|---:|---|---|
 | train | 10,000 | synthetic (TTS) | yes |
 | dev | 1,000 | synthetic (TTS) | yes |
-| devtest | 1,000 | synthetic (TTS) | no (score by uploading to Codabench) |
+| devtest | 1,000 | synthetic (TTS) | no (score by uploading to EvalAI, eval.qcri.org) |
 | test | released 10.01.2027 | real recordings | no |
 
 ## Schema
