@@ -8,8 +8,19 @@ New run = new row and a new results file; nothing is overwritten.
 
 | Date | Run | n | BERTScore F1 | BLEU | ROUGE-L | Verdict |
 |---|---|---:|---:|---:|---:|---|
+| 2026-12-07 | Qwen2.5-Omni-3B 4-bit, official prompt (organizers' baseline) | 1000 | 0.7396 | 9.67 | 0.251 | **baseline bar** |
+| 2026-12-07 | Qwen3-VL-4B-Instruct, `plain` | 200 | 0.7328 | 5.61 | 0.233 | rejected: below baseline, answers too long for the gold style |
+| 2026-12-07 | Qwen3-VL-4B-Instruct, `gold_style_v1` | 200 | **0.7914** | 16.63 | 0.323 | **selected** |
+| 2026-12-07 | Qwen3-VL-8B-Instruct, `plain` | 200 | 0.7249 | 5.22 | 0.210 | rejected |
+| 2026-12-07 | Qwen3-VL-8B-Instruct, `gold_style_v1` | 200 | 0.7881 | 16.38 | 0.328 | rejected: 2x the size, no gain over 4B |
+| 2026-12-07 | Gemma 3 4B (bfloat16), `plain` | 200 | 0.7070 | 5.06 | 0.204 | rejected |
+| 2026-12-07 | Gemma 3 4B (bfloat16), `gold_style_v1` | 200 | 0.7690 | 10.22 | 0.273 | rejected: same size as Qwen3-VL-4B, 0.02 lower |
 
-The October runs were removed; all Task 2 baselines are re-run from scratch on the `src/mmcqa` code (December 2026).
+All runs: Kaggle T4 x2, greedy, float16 unless noted, `notebooks/20_baselines.ipynb` on the `src/mmcqa` code.
+
+**Takeaways.** The prompt matters more than the model: `gold_style_v1` (one or two sentences, about 20-30 words, like
+the gold answers) adds 0.06 F1 to every model; with `plain` the answers are 2-3x longer (median 66-71 words vs 24-34).
+Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3). The best run beats the official baseline by 0.05.
 
 ## Task 1: Spoken VQA
 

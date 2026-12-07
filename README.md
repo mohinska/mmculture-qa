@@ -157,7 +157,13 @@ Every run, including rejected ones: [`results/experiments.md`](results/experimen
 
 | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---|---:|---:|---:|
-| _Re-running from scratch (December 2026), see `notebooks/20_baselines.ipynb`_ | | | | |
+| Qwen3-VL-4B-Instruct | plain | 0.7328 | 5.61 | 0.233 |
+| Qwen3-VL-4B-Instruct | gold_style_v1 | **0.7914** | 16.63 | 0.323 |
+| Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 |
+| Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 |
+| Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 |
+| Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 |
+| Qwen2.5-Omni-3B (official baseline) | official | 0.7396 | 9.67 | 0.251 |
 
 ### Task 1 results on `dev`
 
@@ -340,7 +346,7 @@ Score a preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics
   in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
 - **Environments:** generation on Kaggle (Linux, 2x T4); ASR, scoring and analysis on macOS (Apple Silicon).
   Python version: _(to fill in)_.
-- **Runtime:** _(to fill in: Qwen3-VL-4B on dev n=200 on Kaggle; Whisper turbo on dev on a Mac)_.
+- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle T4 x2: 15 min (4.5 s per item); _(to fill in: Whisper turbo on dev on a Mac)_.
 - **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
   train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
   `results/<task>/*.json`.
