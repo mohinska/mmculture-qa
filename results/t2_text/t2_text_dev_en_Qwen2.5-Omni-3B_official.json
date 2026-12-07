@@ -1,0 +1,60 @@
+{
+  "result": [
+    {
+      "en": {
+        "BERTScore-F1": 0.739577,
+        "BERTScore-P": 0.691612,
+        "BERTScore-R": 0.797276,
+        "BLEU": 9.6668,
+        "ROUGE-L": 0.250641,
+        "Coverage": 1.0
+      }
+    }
+  ],
+  "submission_result": {
+    "BERTScore-F1": 0.739577,
+    "BERTScore-P": 0.691612,
+    "BERTScore-R": 0.797276,
+    "BLEU": 9.6668,
+    "ROUGE-L": 0.250641,
+    "Coverage": 1.0
+  },
+  "submission_metadata": {
+    "phase": "dev",
+    "language": "en",
+    "n_items": 1000,
+    "n_empty": 0,
+    "duration_s": 39.2,
+    "f1_per_country": {
+      "?": 0.7396
+    }
+  },
+  "preds": "t2_text_dev_en_Qwen2.5-Omni-3B_official.jsonl",
+  "split": "dev",
+  "n": 1000,
+  "n_missing": 0,
+  "bertscore_f1": 0.739577,
+  "bertscore_p": 0.691612,
+  "bertscore_r": 0.797276,
+  "bleu": 9.6668,
+  "rouge_l": 0.250641,
+  "coverage": 1.0,
+  "bertscore_model": "jhu-clsp/mmBERT-base",
+  "bertscore_layer": 17,
+  "bertscore_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82",
+  "date": "2026-12-07",
+  "run": {
+    "settings": {
+      "task": "t2_text",
+      "model_id": "Qwen/Qwen2.5-Omni-3B",
+      "prompt_id": "official",
+      "max_new_tokens": 64,
+      "dtype": "float16",
+      "load_4bit": true,
+      "do_sample": false,
+      "seed": 0
+    },
+    "git_commit": "c8e7c83",
+    "date": "2026-12-07"
+  }
+}
