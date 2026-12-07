@@ -53,19 +53,37 @@ def quant_config(dtype: str, load_4bit: bool):
     )
 
 
-def load_vlm(model_id: str, dtype: str = "float16", load_4bit: bool = False) -> tuple:
-    """(processor, model) for an image-text-to-text model from the HF Hub."""
+def load_vlm(model_id: str, dtype: str = "float16", load_4bit: bool = False, adapter: str | None = None) -> tuple:
+    """(processor, model) for an image-text-to-text model from the HF Hub, optionally with a LoRA adapter.
+
+    adapter: folder written by scripts/train_lora.py. Its processor is used, so images get the same size cap as in
+    training. The adapter is merged into the weights (faster generation) unless the base model is 4-bit.
+    """
     import torch
     from transformers import AutoModelForImageTextToText, AutoProcessor
 
-    processor = AutoProcessor.from_pretrained(model_id)
+    processor = AutoProcessor.from_pretrained(adapter or model_id)
     model = AutoModelForImageTextToText.from_pretrained(
         model_id,
         torch_dtype=getattr(torch, dtype),
         device_map="auto",
         quantization_config=quant_config(dtype, load_4bit),
     )
+    if adapter:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, adapter)
+        if not load_4bit:
+            model = model.merge_and_unload()
     return processor, model
+
+
+def chat_messages(image, text: str, answer: str | None = None) -> list[dict]:
+    """One user turn (image + text) for apply_chat_template; with `answer`, also the assistant turn (training)."""
+    messages = [{"role": "user", "content": [{"type": "image", "image": image}, {"type": "text", "text": text}]}]
+    if answer is not None:
+        messages.append({"role": "assistant", "content": [{"type": "text", "text": answer}]})
+    return messages
 
 
 def answer_vlm(processor, model, image_path: str, question: str, prompt_id: str, max_new_tokens: int) -> str:
@@ -73,15 +91,7 @@ def answer_vlm(processor, model, image_path: str, question: str, prompt_id: str,
     import torch
     from PIL import Image
 
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"type": "image", "image": Image.open(image_path).convert("RGB")},
-                {"type": "text", "text": build_prompt(question, prompt_id)},
-            ],
-        }
-    ]
+    messages = chat_messages(Image.open(image_path).convert("RGB"), build_prompt(question, prompt_id))
     inputs = processor.apply_chat_template(
         messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
     ).to(model.device)

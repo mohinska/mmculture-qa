@@ -232,13 +232,16 @@ mmculture-qa/
 │   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
 │   │   └── tracking.py       #     optional wandb
 │   ├── t2_text/              #   Task 2, Textual VQA
-│   │   ├── prompts.py        #     plain, gold_style_v1, official
+│   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1
+│   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
+│   │   ├── lora.py           #     LoRA setup and the answer-only-loss collator for train_lora.py
 │   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
 │   └── t1_speech/            #   Task 1, Spoken VQA
 │       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
 ├── scripts/                  # command-line entry points
 │   ├── download_data.py      #   Hugging Face → data/
-│   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle)
+│   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
+│   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
 │   ├── run_asr.py            #   Task 1: Whisper → asr/
 │   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
 │   └── make_submission.py    #   preds → prediction.zip + official format check
@@ -248,7 +251,10 @@ mmculture-qa/
 │   ├── 11_cascade.ipynb
 │   ├── 12_speech_vs_text.ipynb
 │   ├── 20_baselines.ipynb    #   zero-shot baselines, scoring
-│   └── 21_error_analysis.ipynb  # F1 by question type, length
+│   ├── 21_error_analysis.ipynb  # F1 by question type, length
+│   ├── 22_devtest_submission.ipynb  # best system on devtest, EvalAI upload
+│   ├── 23_fewshot_length.ipynb  # few-shot and answer-length prompts
+│   └── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
@@ -317,13 +323,16 @@ Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (
 ```bash
 # Task 2
 python scripts/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
+# Task 2: LoRA fine-tuning (notebooks/24_lora_train.ipynb), then answers with the adapter
+python scripts/train_lora.py --name <name> --n <n>
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split <split> --n <n>
 # Task 1: ASR
 python scripts/run_asr.py --model <asr-model> --split <split>
 # Task 1: cascade
 python scripts/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
 ```
 
-Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1`; `official` only for Qwen2.5-Omni), `--split`, `--n` (`0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
+Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1`; `official` only for Qwen2.5-Omni; the last three need the train jsonl: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (`0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
 
 ### Scoring
 

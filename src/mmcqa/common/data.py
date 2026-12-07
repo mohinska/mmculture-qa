@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import os
 import random
+import re
 import subprocess
 from pathlib import Path
 
@@ -25,6 +26,7 @@ OUT = Path(os.environ.get("MMCQA_OUT") or ROOT).expanduser()  # where asr/ and p
 DATA = ROOT / "data"
 ASR_DIR = OUT / "asr"
 PREDS_DIR = OUT / "preds"
+MODELS_DIR = OUT / "models"  # fine-tuned adapters (gitignored)
 RESULTS_DIR = REPO / "results"  # committed to git; one subfolder per task, see results/README.md
 RESULT_TASKS = ("t1_speech_cascade", "t1_speech_e2e", "t2_text")  # preds file names start with one of these
 
@@ -45,6 +47,13 @@ def asr_path(split: str, model: str) -> Path:
 def preds_path(task: str, split: str, model: str, prompt_id: str) -> Path:
     """task: "t1_speech_cascade" | "t1_speech_e2e" | "t2_text"."""
     return PREDS_DIR / f"{task}_{split}_{LANG}_{model}_{prompt_id}.jsonl"
+
+
+def adapter_path(name: str) -> Path:
+    """models/<name>/: a LoRA adapter with its processor, written by scripts/train_lora.py."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError(f"adapter name {name!r}: use only letters, digits, _ and - (it becomes part of file names)")
+    return MODELS_DIR / name
 
 
 def result_path(preds_file: str | Path) -> Path:

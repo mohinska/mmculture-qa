@@ -30,6 +30,8 @@ scipy
 # VLM inference on Kaggle (torch is preinstalled there)
 accelerate
 pillow
+# LoRA fine-tuning (scripts/train_lora.py); the version the training code was checked with
+peft==0.22.0
 # Qwen2.5-Omni and 4-bit loading; they do not install on macOS
 bitsandbytes; sys_platform == "linux"
 qwen-omni-utils; sys_platform == "linux"

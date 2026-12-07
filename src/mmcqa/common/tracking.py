@@ -3,7 +3,7 @@
 Off unless WANDB_API_KEY is set (in .env on the Mac, or as a Kaggle secret).
 Without a key every call is a no-op, so nothing breaks for whoever doesn't use wandb.
 
-    from tracking import wandb_init, log_result
+    from mmcqa.common.tracking import wandb_init, log_result
     run = wandb_init("t2_text_lora", config=vars(args))   # None if tracking is off
     ...
     log_result(evaluate(path, "dev"))                     # after scoring
