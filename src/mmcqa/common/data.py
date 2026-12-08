@@ -70,6 +70,11 @@ def meta_path(preds_file: str | Path) -> Path:
     return Path(preds_file).with_suffix(".meta.json")
 
 
+def scores_path(preds_file: str | Path) -> Path:
+    """<preds name>.scores.jsonl next to the preds file: per-example scores written by metrics.evaluate()."""
+    return Path(preds_file).with_suffix(".scores.jsonl")
+
+
 # ---------------------------------------------------------------- jsonl
 
 

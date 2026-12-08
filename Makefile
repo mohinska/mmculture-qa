@@ -8,7 +8,7 @@ BIN    := $(VENV)/bin
 # preds files to score with `make reproduce` (preds/ is local, generated on Kaggle)
 PREDS  ?= $(filter-out %.scores.jsonl,$(wildcard preds/t2_text_dev_en_*.jsonl))
 
-.PHONY: setup reproduce lint test
+.PHONY: setup reproduce viewer lint test
 
 setup: ## Create .venv, install runtime + dev deps and the mmcqa package (editable), pre-commit hooks, .env
 	test -x $(BIN)/python || $(PYTHON) -m venv $(VENV)
@@ -25,6 +25,9 @@ reproduce: ## Download dev and score the preds files into results/ (one PREDS=..
 	for p in $(strip $(PREDS)); do \
 		$(BIN)/python -c "import sys; from mmcqa.common.metrics import evaluate; r = evaluate(sys.argv[1], 'dev'); print(sys.argv[1], r['n'], round(r['bertscore_f1'], 4))" $$p; \
 	done
+
+viewer: ## Task 2 predictions viewer (Streamlit): scored dev preds side by side, for error analysis and the demo
+	$(BIN)/streamlit run app/streamlit_app.py
 
 lint: ## What CI runs
 	$(BIN)/ruff check . && $(BIN)/ruff format --check .

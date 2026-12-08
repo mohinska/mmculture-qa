@@ -7,7 +7,10 @@ Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.
 
 ## Demo
 
-_(to fill in: one line on how to launch the demo, e.g. `streamlit run app/streamlit_app.py`, see `app/README.md`)_
+`make viewer` opens a Streamlit app (`app/streamlit_app.py`) that shows one dev example at a time: the image, the
+question, the gold answer and the answers of several runs side by side, each with its BERTScore F1. Runs are the
+scored `preds/t2_text_dev_*` files (`make reproduce` first); examples can be filtered, searched and sorted by score or
+by the score gap between two runs, which is how we pick examples for error analysis and the poster.
 
 _(to fill in: GIF of the system answering a question, saved as `results/demo/demo.gif`)_
 
@@ -221,6 +224,7 @@ source .venv/bin/activate   # in every new terminal; then `python` is the venv's
 python scripts/download_data.py dev devtest train   # data/ (needs HF_TOKEN); --task qa = Task 2 only, no audio
 make test                  # unit tests, no data needed
 make reproduce             # downloads dev, scores preds/t2_text_dev_en_*.jsonl into results/
+make viewer                # browse the scored dev preds side by side (Streamlit)
 ```
 
 Predictions are generated on Kaggle (see Running models) and are not in the repo, so `make reproduce` scores the
@@ -239,6 +243,7 @@ mmculture-qa/
 │   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1
 │   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
 │   │   ├── lora.py           #     LoRA setup and the answer-only-loss collator for train_lora.py
+│   │   ├── viewer.py         #     gold + answers + per-example F1 of several runs, for app/
 │   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
 │   └── t1_speech/            #   Task 1, Spoken VQA
 │       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
@@ -249,6 +254,7 @@ mmculture-qa/
 │   ├── run_asr.py            #   Task 1: Whisper → asr/
 │   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
 │   └── make_submission.py    #   preds → prediction.zip + official format check
+├── app/streamlit_app.py      # Task 2 predictions viewer (make viewer)
 ├── notebooks/                # 0* shared, 1* Task 1, 2* Task 2
 │   ├── 00_EDA.ipynb
 │   ├── 10_asr_whisper.ipynb

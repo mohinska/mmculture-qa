@@ -27,6 +27,9 @@ faster-whisper==1.2.1
 soundfile
 scipy
 
+# predictions viewer (app/streamlit_app.py, make viewer); width= on buttons needs 1.50
+streamlit>=1.50
+
 # VLM inference on Kaggle (torch is preinstalled there)
 accelerate
 pillow

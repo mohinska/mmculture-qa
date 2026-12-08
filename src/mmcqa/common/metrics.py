@@ -7,7 +7,17 @@ import sys
 import tempfile
 from pathlib import Path
 
-from mmcqa.common.data import LANG, REPO, load_jsonl, load_split, meta_path, require_answers, result_path, save_jsonl
+from mmcqa.common.data import (
+    LANG,
+    REPO,
+    load_jsonl,
+    load_split,
+    meta_path,
+    require_answers,
+    result_path,
+    save_jsonl,
+    scores_path,
+)
 
 # BERTScore, BLEU, ROUGE-L and coverage come from the official scorer, bundled unmodified in
 # utils/official_scorer/ (needs requirements.txt, see README). Do not re-implement them here.
@@ -152,5 +162,5 @@ def evaluate(preds_path: str | Path, split: str = "dev", group_by: str = "catego
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "w") as f:
         json.dump(res, f, indent=2, ensure_ascii=False)
-    save_jsonl(items, preds_path.with_suffix(".scores.jsonl"))
+    save_jsonl(items, scores_path(preds_path))
     return res
