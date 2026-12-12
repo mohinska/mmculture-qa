@@ -7,11 +7,15 @@ Heavy imports (torch, transformers) are inside the functions: importing this fil
 from __future__ import annotations
 
 import argparse
+import json
+from pathlib import Path
 
 from mmcqa.t2_text.prompts import build_prompt
 
 DTYPES = ("float16", "bfloat16", "float32")
 MAX_NEW_TOKENS = 96  # covers the 45-word cap of gold_style_v1
+# image processor config, one of these names depending on the transformers version that saved it
+PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json")
 
 
 def add_model_args(ap: argparse.ArgumentParser) -> None:
@@ -63,9 +67,9 @@ def load_vlm(
     device_map: "auto" (GPUs, then CPU) or one device such as "mps" (the viewer chat on a Mac).
     """
     import torch
-    from transformers import AutoModelForImageTextToText, AutoProcessor
+    from transformers import AutoModelForImageTextToText
 
-    processor = AutoProcessor.from_pretrained(adapter or model_id)
+    processor = load_processor(model_id, adapter)
     model = AutoModelForImageTextToText.from_pretrained(
         model_id,
         torch_dtype=getattr(torch, dtype),
@@ -79,6 +83,41 @@ def load_vlm(
         if not load_4bit:
             model = model.merge_and_unload()
     return processor, model
+
+
+def has_processor(adapter: str | Path) -> bool:
+    """True if an adapter folder has its own image processor (train_lora.py saves it; trainer checkpoints do not)."""
+    return any((Path(adapter) / name).is_file() for name in PROCESSOR_FILES)
+
+
+def adapter_image_cap(adapter: str | Path) -> int:
+    """Image size cap (visual tokens) of an adapter: from its train_meta.json, else the training default."""
+    from mmcqa.t2_text.lora import MAX_IMAGE_TOKENS  # lazy: lora.py imports this file
+
+    meta = Path(adapter) / "train_meta.json"
+    if not meta.is_file():
+        return MAX_IMAGE_TOKENS
+    return json.loads(meta.read_text(encoding="utf-8"))["settings"].get("max_image_tokens", MAX_IMAGE_TOKENS)
+
+
+def load_processor(model_id: str, adapter: str | None = None):
+    """The adapter's processor if it has one, else the base model's, capped at the adapter's training image size.
+
+    The fallback is for a trainer checkpoint (checkpoints/checkpoint-N/) used as the adapter: it has the tokenizer but
+    no image processor, and without the cap images would get ~1,200 visual tokens instead of the trained 512."""
+    from transformers import AutoProcessor
+
+    if adapter is None:
+        return AutoProcessor.from_pretrained(model_id)
+    if has_processor(adapter):
+        return AutoProcessor.from_pretrained(adapter)
+    from mmcqa.t2_text.lora import limit_image_tokens
+
+    cap = adapter_image_cap(adapter)
+    print(f"warning: {adapter} has no image processor; using the one of {model_id}, capped at {cap} image tokens")
+    processor = AutoProcessor.from_pretrained(model_id)
+    limit_image_tokens(processor, cap)
+    return processor
 
 
 def chat_messages(image, text: str, answer: str | None = None) -> list[dict]:

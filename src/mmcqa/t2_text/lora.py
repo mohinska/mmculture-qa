@@ -13,6 +13,7 @@ from mmcqa.t2_text.vlm import chat_messages
 # so it stays frozen.
 LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 PIXELS_PER_IMAGE_TOKEN = 32 * 32  # Qwen3-VL: 16 px patches, 2x2 merged into one token
+MAX_IMAGE_TOKENS = 512  # default image size cap of scripts/train_lora.py (--max-image-tokens)
 # fewshot_* and *length* prompts would show a train row its own gold answer (TF-IDF neighbours include the row);
 # rag_v1 is safe: rag.py never returns rows of the asked image
 TRAIN_PROMPTS = ("plain", "gold_style_v1", "rag_v1")
