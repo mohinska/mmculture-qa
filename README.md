@@ -193,6 +193,16 @@ Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 | End-to-end: official Qwen2.5-Omni-3B baseline (4-bit) | 0.7382 | - |
 | End-to-end: the same answers cut at the first newline (our post-processing) | 0.7547 | - |
 
+### Task 1 results on `devtest` (EvalAI leaderboard)
+
+Scored by the organizers on EvalAI (hidden answers, all 1000 items). The Task 2 row is the same VLM and prompt with
+the text question, for comparison.
+
+| System | BERTScore-F1 | BLEU | ROUGE-L | WER |
+|---|---:|---:|---:|---:|
+| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | **0.7936** | 15.95 | 0.329 | 0.0080 |
+| Task 2 (text question): Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7947 | 16.10 | 0.330 | - |
+
 ASR models on `dev`
 
 | Whisper model | Parameters | Corpus WER | Questions transcribed exactly | Questions with a lost name |

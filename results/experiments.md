@@ -52,6 +52,8 @@ beats the official baseline by 0.085.
 | 2026-10-25 | whisper-medium.en | 0.70% | 92.3% | rejected: same as turbo, slower |
 | 2026-10-23 | whisper-large-v3-turbo | 0.69% | 92.3% | **selected** |
 
+Same model on `devtest` (n=1000, `hf` backend on Kaggle): corpus WER 0.80%, 90.3% exact transcripts.
+
 ### Answers
 
 | Date | Run | n | BERTScore F1 | Verdict |
@@ -61,8 +63,18 @@ beats the official baseline by 0.085.
 | 2026-10-23 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 200 | **0.7912** | **selected** |
 | 2026-10-24 | Cascade: turbo + Qwen3-VL-8B, `gold_style_v1` | 200 | 0.7856 | rejected (as in Task 2) |
 
-**Takeaways.** On TTS audio the cascade loses almost nothing to speech (0.7915 text vs 0.7912 speech for 4B): WER is
+**Takeaways.** On TTS audio the cascade loses almost nothing to speech (0.7914 text vs 0.7912 speech for 4B): WER is
 under 1%. The real test audio will be harder, so this gap is a lower bound.
+
+### Submissions (`devtest`, scored on EvalAI)
+
+| Run | n | BERTScore F1 | BLEU | ROUGE-L | Note |
+|---|---:|---:|---:|---:|---|
+| Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 1000 | **0.7936** | 15.95 | 0.329 | first Task 1 submission; devtest WER 0.80%; Task 2 text twin 0.7947 (-0.0011) |
+
+Run on Kaggle with `scripts/run_asr.py` and `scripts/run_cascade.py` (`--split devtest --n 0`); result copied into
+`results/t1_speech_cascade/` by hand. As on dev, speech costs almost nothing against the text question (-0.0011 here,
+-0.0002 on dev).
 
 ## Next
 

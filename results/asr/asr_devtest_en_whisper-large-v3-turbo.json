@@ -1,0 +1,9 @@
+{
+  "asr": "devtest_en_whisper-large-v3-turbo.jsonl",
+  "split": "devtest",
+  "n": 1000,
+  "wer_corpus": 0.008,
+  "wer_mean": 0.0085,
+  "share_wer0": 0.903,
+  "share_wer_gt_0.25": 0.0
+}
