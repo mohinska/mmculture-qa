@@ -21,7 +21,7 @@ without a LoRA adapter from `models/` (`python scripts/hub_sync.py pull-adapter 
 the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs
 torch, torchvision and peft from `requirements.txt` (`make setup`).
 
-_(to fill in: GIF of the system answering a question, saved as `results/demo/demo.gif`)_
+![The Ask a model page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
 
 ## Team
 
