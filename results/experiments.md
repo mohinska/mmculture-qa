@@ -18,7 +18,7 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct, `length_v1` | 200 | 0.7995 | 17.62 | 0.348 | rejected: +0.008, below few-shot |
 | Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
 | Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
-| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | best on n=200; full dev and devtest: `notebooks/25_lora_full_eval.ipynb` |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | best on n=200; devtest: `notebooks/22_devtest_submission.ipynb` |
 
 All runs: Kaggle T4 x2, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
 the `length_v1` and `fewshot*` prompts in `notebooks/23_fewshot_length.ipynb`. `length_v1` asks for about N words, N = median
