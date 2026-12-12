@@ -18,7 +18,8 @@ by the score gap between two runs, which is how we pick examples for error analy
 
 The second page, **Ask a model**, answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or
 without a LoRA adapter from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using
-the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU).
+the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs
+torch, torchvision and peft from `requirements.txt` (`make setup`).
 
 _(to fill in: GIF of the system answering a question, saved as `results/demo/demo.gif`)_
 
