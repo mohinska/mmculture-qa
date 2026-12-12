@@ -98,3 +98,10 @@ def test_require_media_raises_on_missing_file(fake_data):
     rows[0]["image_path"] = str(fake_data / "nope.jpg")
     with pytest.raises(FileNotFoundError, match="1 media files"):
         data.require_media(rows)
+
+
+def test_index_path_uses_split_and_short_model_name():
+    path = data.index_path("dev", "google/siglip2-so400m-patch14-384")
+
+    assert path == data.INDEX_DIR / "dev_siglip2-so400m-patch14-384.npz"
+    assert data.WIKI_KB.parent == data.INDEX_DIR

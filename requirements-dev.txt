@@ -5,3 +5,6 @@ pre-commit==4.6.1
 python-dotenv
 jiwer
 whisper-normalizer
+# imported by the modules the tests cover: numpy (t2_text retrieval: rag.py, knowledge.py), pandas (t2_text viewer)
+numpy
+pandas
