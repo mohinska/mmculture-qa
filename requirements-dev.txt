@@ -10,3 +10,6 @@ numpy
 pandas
 # common/hub.py (Hub sync of preds and adapters)
 huggingface_hub
+# t1_speech/speech.py (audio augmentation and its tests, tests/test_speech.py)
+soundfile
+scipy
