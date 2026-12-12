@@ -1,6 +1,6 @@
 # Where runs are saved: the Hugging Face Hub
 
-Every run is saved on the Hugging Face Hub, in private repos of the person who ran it (not in git, not in wandb).
+Every run is saved on the Hugging Face Hub, in private repos of the person who ran it (not in git).
 `results/` (the metrics json files) and `results/experiments.md` stay in git, as before.
 
 | What | Where on the Hub | Local / Kaggle path |

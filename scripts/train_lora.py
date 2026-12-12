@@ -97,7 +97,7 @@ print(
 model.save_pretrained(out)
 processor.save_pretrained(out)  # with the image size cap, so run_vlm.py --adapter sees the same images
 shutil.copy(meta_path(out), out / "train_meta.json")  # the adapter folder alone is enough to reproduce the run
-# loss, learning rate and grad norm every 5 steps, the final train metrics, peak GPU memory: what wandb used to keep
+# loss, learning rate and grad norm every 5 steps, the final train metrics, peak GPU memory: the training log
 log = trainer.state.log_history + [{"peak_gpu_memory_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2)}]
 (out / "train_log.json").write_text(json.dumps(log, indent=1) + "\n", encoding="utf-8")
 if args.push_to_hub:

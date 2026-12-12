@@ -164,7 +164,7 @@ Numbers below come from `results/<task>/*.json` (official scorer). Most runs use
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
 to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with the `fewshot_length_v1` prompt; the Task 1
 cascade uses the same model with `gold_style_v1`.
-Every run, including rejected ones: [`results/experiments.md`](results/experiments.md).
+Every run: [`results/experiments.md`](results/experiments.md).
 
 ### Task 2 results on `dev`
 

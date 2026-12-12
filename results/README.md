@@ -4,7 +4,7 @@ Small metric files, committed with the code that produced them. Predictions (`pr
 
 ```
 results/
-├── README.md, experiments.md     # this file; log of every run, including rejected ones (by hand)
+├── README.md, experiments.md     # this file; log of every run (by hand)
 ├── t2_text/                      # Task 2, Textual VQA
 ├── t1_speech_cascade/            # Task 1, ASR transcript -> VLM
 ├── t1_speech_e2e/                # Task 1, end-to-end audio model
@@ -26,6 +26,6 @@ Answer scores keep the name of their preds file: `preds/<name>.jsonl` -> `result
 | `t1_vs_t2/t1_vs_t2_{split}_{asr}+{model}_{prompt}.json` | notebook 12 (`join_t1_t2()` in `mmcqa/t1_speech/speech.py`) | Task 2 vs Task 1 cascade F1 on the same ids |
 | `t1_vs_t2/t1_vs_t2_wer_bins_*.{json,png}` | `wer_bin_table()` (notebook 12) | the same gap split by WER bin |
 | `eda/data_stats.json` | `notebooks/00_EDA.ipynb` | answer length and style stats for train and dev |
-| `experiments.md` | by hand | log of every run, including rejected ones |
+| `experiments.md` | by hand | log of every run |
 
 `n` in each file is the number of scored items: most dev runs use the fixed subset `load_split(..., n=200, seed=0)`.

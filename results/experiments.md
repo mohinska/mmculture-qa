@@ -1,6 +1,6 @@
 # Experiment log
 
-Every run, including the ones we dropped. Numbers are from `results/<task>/*.json` (official scorer, BERTScore F1 with the
+Every run. Numbers are from `results/<task>/*.json` (official scorer, BERTScore F1 with the
 leaderboard model). Dev runs use the same 200-item subset (`n=200, seed=0`) unless `n` says otherwise.
 New run = new row and a new results file; nothing is overwritten.
 
@@ -78,5 +78,5 @@ Run on Kaggle with `scripts/run_asr.py` and `scripts/run_cascade.py` (`--split d
 
 ## Next
 
-- LoRA fine-tuning on train (tracking: `mmcqa/common/tracking.py`)
+- LoRA fine-tuning on train
 - Audio augmentation and our own recordings for Task 1
