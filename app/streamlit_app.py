@@ -140,10 +140,13 @@ def show_example(row: pd.Series, runs: list[str]) -> None:
 
     base = runs[0]
     st.caption(f"Delta: F1 minus the first run ({base})")
+    # scores and answers in two separate rows of columns, so the delta badge (the first run has none) does not push
+    # the answers out of line
     for column, run in zip(st.columns(len(runs)), runs, strict=True):
         f1 = row[f1_col(run)]
         delta = None if run == base else f"{f1 - row[f1_col(base)]:+.3f}"
         column.metric(run, f"{f1:.3f}", delta)
+    for column, run in zip(st.columns(len(runs)), runs, strict=True):
         column.write(row[answer_col(run)] or "_(empty answer)_")
 
 
