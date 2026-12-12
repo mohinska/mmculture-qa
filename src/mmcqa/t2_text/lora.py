@@ -13,8 +13,9 @@ from mmcqa.t2_text.vlm import chat_messages
 # so it stays frozen.
 LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 PIXELS_PER_IMAGE_TOKEN = 32 * 32  # Qwen3-VL: 16 px patches, 2x2 merged into one token
-# prompts without train examples in them: a few-shot prompt would show a train row its own gold answer
-TRAIN_PROMPTS = ("plain", "gold_style_v1")
+# fewshot_* and *length* prompts would show a train row its own gold answer (TF-IDF neighbours include the row);
+# rag_v1 is safe: rag.py never returns rows of the asked image
+TRAIN_PROMPTS = ("plain", "gold_style_v1", "rag_v1")
 IGNORE = -100  # label of tokens without loss (HF convention)
 
 
@@ -73,7 +74,7 @@ class AnswerCollator:
         images, texts, suffixes = [], [], []
         for row in rows:
             image = Image.open(row["image_path"]).convert("RGB")
-            prompt = build_prompt(row["question"], self.prompt_id)
+            prompt = build_prompt(row["question"], self.prompt_id, row["id"])
             answer = row["answer"].strip()
             template = self.processor.apply_chat_template
             prompt_text = template(chat_messages(image, prompt), add_generation_prompt=True, tokenize=False)

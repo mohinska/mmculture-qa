@@ -86,12 +86,14 @@ def chat_messages(image, text: str, answer: str | None = None) -> list[dict]:
     return messages
 
 
-def answer_vlm(processor, model, image_path: str, question: str, prompt_id: str, max_new_tokens: int) -> str:
-    """Greedy answer to one question about one image."""
+def answer_vlm(
+    processor, model, image_path: str, question: str, prompt_id: str, max_new_tokens: int, image_id: str | None = None
+) -> str:
+    """Greedy answer to one question about one image. image_id: dataset `id`, needed by retrieval prompts (rag_*)."""
     import torch
     from PIL import Image
 
-    messages = chat_messages(Image.open(image_path).convert("RGB"), build_prompt(question, prompt_id))
+    messages = chat_messages(Image.open(image_path).convert("RGB"), build_prompt(question, prompt_id, image_id))
     inputs = processor.apply_chat_template(
         messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
     ).to(model.device)

@@ -9,6 +9,7 @@ models/*
 !models/README.md
 /asr/
 /preds/
+/index/
 
 # python / jupyter / os
 __pycache__/

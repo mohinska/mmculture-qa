@@ -47,12 +47,16 @@ class Retriever:
         norm = math.sqrt(sum(x * x for x in vec.values())) or 1.0
         return {w: x / norm for w, x in vec.items()}
 
-    def nearest(self, question: str, k: int) -> list[dict]:
+    def scores(self, question: str) -> dict[int, float]:
+        """Cosine similarity to the question for every train row index that shares a word with it."""
         scores = defaultdict(float)
         for w, weight in self.vector(question).items():
             for i, row_weight in self.postings[w]:
                 scores[i] += weight * row_weight
-        best = sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:k]
+        return scores
+
+    def nearest(self, question: str, k: int) -> list[dict]:
+        best = sorted(self.scores(question).items(), key=lambda item: (-item[1], item[0]))[:k]
         return [self.rows[i] for i, _ in best]
 
 

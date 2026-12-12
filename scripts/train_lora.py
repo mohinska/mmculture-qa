@@ -17,7 +17,9 @@ from transformers.trainer_utils import get_last_checkpoint
 
 from mmcqa.common.data import adapter_path, load_split, meta_path, require_media, save_run_meta
 from mmcqa.common.tracking import wandb_init
+from mmcqa.t2_text import rag
 from mmcqa.t2_text.lora import TRAIN_PROMPTS, AnswerCollator, add_lora, limit_image_tokens
+from mmcqa.t2_text.prompts import uses_retrieval
 from mmcqa.t2_text.vlm import DTYPES, load_vlm
 
 ap = argparse.ArgumentParser()
@@ -45,6 +47,9 @@ rows = load_split("qa", "train", n=args.n or None, seed=args.seed)
 require_media(rows)
 settings = {k: v for k, v in vars(args).items() if k != "push_to_hub"}
 settings |= {"task": "t2_text", "split": "train", "n_rows": len(rows), "loss": "answer tokens only"}
+if uses_retrieval(args.prompt_id):  # needs index/train_<model>.npz: scripts/build_image_index.py --splits train
+    settings["retrieval"] = rag.settings()
+    rag.rag_retriever()  # fails now, not inside the first batch, when the index is missing
 save_run_meta(out, settings)  # a rerun with other settings under the same name stops here
 print(f"{len(rows)} train rows -> {out}")
 

@@ -240,8 +240,10 @@ mmculture-qa/
 │   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
 │   │   └── tracking.py       #     optional wandb
 │   ├── t2_text/              #   Task 2, Textual VQA
-│   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1
+│   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1, rag_v1, rag_length_v1, rag_wiki_v1
 │   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
+│   │   ├── rag.py            #     nearest train rows by image (SigLIP 2) + question: rag_* prompts
+│   │   ├── knowledge.py      #     Wikipedia summaries of entities closest to the image: rag_wiki_v1
 │   │   ├── lora.py           #     LoRA setup and the answer-only-loss collator for train_lora.py
 │   │   ├── viewer.py         #     gold + answers + per-example F1 of several runs, for app/
 │   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
@@ -251,6 +253,8 @@ mmculture-qa/
 │   ├── download_data.py      #   Hugging Face → data/
 │   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
 │   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
+│   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
+│   ├── build_wiki_kb.py      #   Task 2: Wikipedia knowledge base for rag_wiki_v1 → index/ (Kaggle)
 │   ├── run_asr.py            #   Task 1: Whisper → asr/
 │   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
 │   └── make_submission.py    #   preds → prediction.zip + official format check
@@ -264,7 +268,10 @@ mmculture-qa/
 │   ├── 21_error_analysis.ipynb  # F1 by question type, length
 │   ├── 22_devtest_submission.ipynb  # best system on devtest, EvalAI upload
 │   ├── 23_fewshot_length.ipynb  # few-shot and answer-length prompts
-│   └── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
+│   ├── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
+│   ├── 25_lora_full_eval.ipynb  # LoRA adapter on full dev + devtest submission (one T4 each)
+│   ├── 26_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
+│   └── 27_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
@@ -283,6 +290,7 @@ mmculture-qa/
 ├── data/                     # dataset (except data/README.md)
 ├── asr/                      # ASR transcripts
 ├── preds/                    # model answers
+├── index/                    # image embeddings for retrieval
 └── submissions/              # prediction.zip
 ```
 
@@ -336,13 +344,18 @@ python scripts/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> -
 # Task 2: LoRA fine-tuning (notebooks/24_lora_train.ipynb), then answers with the adapter
 python scripts/train_lora.py --name <name> --n <n>
 python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split <split> --n <n>
+# Task 2: retrieval by image (notebooks/26_rag.ipynb): image index once, then a rag_* prompt
+python scripts/build_image_index.py --splits train dev devtest
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_v1 --split <split> --n <n>
+# Task 2: Wikipedia background (needs Internet): knowledge base once, then rag_wiki_v1
+python scripts/build_wiki_kb.py
 # Task 1: ASR
 python scripts/run_asr.py --model <asr-model> --split <split> --n <n>
 # Task 1: cascade
 python scripts/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
 ```
 
-Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1`; `official` only for Qwen2.5-Omni; the last three need the train jsonl: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
+Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1` | `rag_v1` | `rag_length_v1` | `rag_wiki_v1`; `official` only for Qwen2.5-Omni; all but `plain` and `gold_style_v1` need the train jsonl, `rag_*` also the image index, `rag_wiki_v1` also `build_wiki_kb.py`: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
 
 ### Scoring
 
