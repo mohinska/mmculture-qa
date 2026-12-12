@@ -24,6 +24,7 @@ from mmcqa.common.data import (
 from mmcqa.common.metrics import normalize, wer, wer_one
 
 if TYPE_CHECKING:
+    import numpy as np
     import pandas as pd
 
 ASR_MODELS = {
@@ -54,6 +55,11 @@ ASR_SHORT = {
     "whisper-large-v3": "whisperlarge",
     "whisper-medium.en": "whispermedium",
     "whisper-small.en": "whispersmall",
+}
+# Proxies for real recorded test audio (dev and devtest are clean TTS).
+AUGMENTS = {
+    "noise10": {"snr_db": 10.0},  # white noise at 10 dB SNR
+    "speed110": {"speed": 1.1},  # 10% faster; resampling also raises the pitch
 }
 
 
@@ -119,6 +125,39 @@ def _load_16k(path: str):
         g = gcd(16000, rate)
         audio = resample_poly(audio, 16000 // g, rate // g).astype("float32")
     return audio
+
+
+def augment(audio: np.ndarray, kind: str, seed: int) -> np.ndarray:
+    """A 16 kHz clip with the AUGMENTS[kind] perturbation; seed fixes the noise, so a rerun gives the same clip."""
+    import numpy as np
+
+    params = AUGMENTS[kind]
+    if "snr_db" in params:
+        noise = np.random.default_rng(seed).standard_normal(len(audio)).astype("float32")
+        scale = np.sqrt(np.mean(audio**2) / np.mean(noise**2) / 10 ** (params["snr_db"] / 10))
+        return (audio + scale * noise).astype("float32")
+    from fractions import Fraction
+
+    from scipy.signal import resample_poly
+
+    speed = Fraction(params["speed"]).limit_denominator(100)  # 1.1 -> 11/10: keep 10 of every 11 samples
+    return resample_poly(audio, speed.denominator, speed.numerator).astype("float32")
+
+
+def augmented_clips(rows: list[dict], kind: str, folder: Path) -> list[str]:
+    """Writes each row's audio with the `kind` perturbation to folder/<id>_<row_idx>.wav; returns the paths in order."""
+    import zlib
+
+    import soundfile as sf
+
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for row in rows:
+        name = f"{row['id']}_{row['row_idx']}"
+        path = folder / f"{name}.wav"
+        sf.write(path, augment(_load_16k(row["audio_path"]), kind, seed=zlib.crc32(name.encode())), 16000)
+        paths.append(str(path))
+    return paths
 
 
 def transcribe(
@@ -197,30 +236,37 @@ def run_asr(
     initial_prompt: str | None = None,
     tag: str | None = None,
     batch_size: int = 16,
+    augment: str | None = None,
 ) -> Path:
     """Transcribes the sqa split into asr/{split}_en_{tag or model}.jsonl.
 
     Resumable: rows already in the file are skipped, results are appended per batch.
-    A run with initial_prompt needs its own tag, e.g. "whisper-large-v3-turbo+names".
-    The settings go to <asr name>.meta.json; resuming with another backend or prompt raises.
+    A run with initial_prompt or augment needs its own tag, e.g. "whisper-large-v3-turbo+names".
+    augment: a key of AUGMENTS; the perturbed clips are written to asr/{split}_en_{tag}_audio/.
+    The settings go to <asr name>.meta.json; resuming with another backend, prompt or augment raises.
     """
-    if initial_prompt and not tag:
-        raise ValueError("initial_prompt changes the experiment: pass a tag, so it gets its own file")
+    if (initial_prompt or augment) and not tag:
+        raise ValueError("initial_prompt and augment change the experiment: pass a tag, so it gets its own file")
+    if augment and augment not in AUGMENTS:
+        raise ValueError(f"augment must be one of {list(AUGMENTS)}, got {augment!r}")
     backend = backend or default_backend()
     rows = load_split("sqa", split, n=n, seed=seed)
     refs = wer_refs(split)
     out = asr_path(split, tag or model)
     done = {_key(r) for r in load_jsonl(out)} if out.exists() else set()
     todo = [r for r in rows if _key(r) not in done]
-    settings = {"task": "asr", "model": model, "backend": backend, "initial_prompt": initial_prompt}
+    settings = {"task": "asr", "model": model, "backend": backend, "initial_prompt": initial_prompt, "augment": augment}
     save_run_meta(out, settings, n_done=len(done))
     print(f"{out.name}: {len(rows)} rows, {len(done)} done, {len(todo)} to go")
 
     t0 = time.time()
     for i in range(0, len(todo), batch_size):
         batch = todo[i : i + batch_size]
+        audio_paths = [r["audio_path"] for r in batch]
+        if augment:
+            audio_paths = augmented_clips(batch, augment, out.parent / f"{out.stem}_audio")
         texts = transcribe(
-            [r["audio_path"] for r in batch],
+            audio_paths,
             model=model,
             backend=backend,
             initial_prompt=initial_prompt,
