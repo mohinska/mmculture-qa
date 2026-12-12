@@ -2,7 +2,12 @@
 
 import pytest
 
-from mmcqa.common.metrics import wer, wer_one
+from mmcqa.common.metrics import f1_one, wer, wer_one
+
+
+def test_f1_one_empty_answer_is_zero_without_loading_the_scorer():
+    assert f1_one("", "a gold answer") == 0.0
+    assert f1_one("   ", "a gold answer") == 0.0
 
 
 def test_wer_ignores_case_and_punctuation():

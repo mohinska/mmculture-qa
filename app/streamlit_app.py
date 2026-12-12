@@ -11,15 +11,19 @@
     make viewer        # same as: streamlit run app/streamlit_app.py
 """
 
+import json
 import os
+import random
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 from mmcqa.common import hub
 from mmcqa.common.data import load_split
+from mmcqa.common.metrics import f1_one
 from mmcqa.t2_text import chat
 from mmcqa.t2_text.prompts import build_prompt
 from mmcqa.t2_text.viewer import answer_col, build_table, f1_col, list_runs, scores_path
@@ -179,6 +183,7 @@ def browse_page() -> None:
 NO_ADAPTER = "base model (no adapter)"
 SOURCE_DEV = "dev example"
 SOURCE_UPLOAD = "upload"
+CHAT_HEIGHT = 450  # px; the chat scrolls inside this, so the image stays in view
 
 
 @st.cache_resource(max_entries=1, show_spinner=False)  # one model in memory: another adapter replaces it
@@ -215,6 +220,30 @@ def pick_adapter() -> str | None:
     return None if choice == NO_ADAPTER else choice
 
 
+def pick_dev_row() -> dict:
+    """A dev example found by a word in its question or gold answer, from a drop-down of questions, or with Random."""
+    rows = dev_rows()
+    text = st.sidebar.text_input("Search question or gold answer").strip().lower()
+    if text:
+        rows = [r for r in rows if text in r["question"].lower() or text in r["answer"].lower()]
+    if not rows:
+        st.info("No dev example matches the search.")
+        st.stop()
+    by_id = {r["id"]: r for r in rows}
+    if st.session_state.get("dev_id") not in by_id:  # first run, or the search removed the earlier choice
+        st.session_state.pop("dev_id", None)
+
+    def choose_random() -> None:
+        st.session_state.dev_id = random.choice(list(by_id))
+
+    def label(id_: str) -> str:
+        return by_id[id_]["question"][:90]
+
+    st.sidebar.button("Random example", on_click=choose_random, width="stretch")
+    st.sidebar.selectbox(f"Dev example ({len(rows)})", list(by_id), format_func=label, key="dev_id")
+    return by_id[st.session_state.dev_id]
+
+
 def pick_image() -> dict:
     """The asked image: {"key", "image", "id", "question", "gold"}; id, question and gold only for dev examples."""
     source = st.sidebar.radio("Image", [SOURCE_DEV, SOURCE_UPLOAD], horizontal=True)
@@ -225,9 +254,7 @@ def pick_image() -> dict:
             st.stop()
         image = Image.open(upload).convert("RGB")
         return {"key": f"upload {upload.file_id}", "image": image, "id": None, "question": "", "gold": None}
-    rows = dev_rows()
-    number = st.sidebar.number_input(f"Dev example (1-{len(rows)})", 1, len(rows))
-    row = rows[number - 1]
+    row = pick_dev_row()
     if not Path(row["image_path"]).is_file():
         st.warning(f"Image not found: {row['image_path']}. Run `python scripts/download_data.py {SPLIT}`")
         st.stop()
@@ -251,7 +278,11 @@ def ask(question: str, picked: dict, adapter: str | None, prompt_id: str) -> Non
         st.error(f"Prompt {prompt_id} cannot be built here: {err}")
         return
     gold = picked["gold"] if question == picked["question"] else None  # gold only for the dataset question
-    turn = {"key": picked["key"], "question": question, "answer": answer, "gold": gold}
+    f1 = None
+    if gold:
+        with st.spinner("Scoring (the first time it loads the BERTScore model)"):
+            f1 = f1_one(answer, gold)
+    turn = {"key": picked["key"], "question": question, "answer": answer, "gold": gold, "f1": f1}
     st.session_state.chat.append(turn | {"model": adapter or NO_ADAPTER, "prompt_id": prompt_id})
 
 
@@ -263,6 +294,51 @@ def show_turns(key: str) -> None:
             st.caption(f"{turn['model']} · prompt {turn['prompt_id']}")
             if turn["gold"]:
                 st.caption(f"Gold answer: {turn['gold']}")
+                st.caption(f"BERTScore F1: {turn['f1']:.3f} (official scorer, mmBERT-base)")
+
+
+# Runs in the page itself (not in the iframe), once: a second copy would only add another observer.
+FULLSCREEN_SCRIPT = """
+function show(src) {
+  const overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,0.92);cursor:zoom-out;" +
+    "display:flex;align-items:center;justify-content:center";
+  const big = document.createElement("img");
+  big.src = src;
+  big.style.cssText = "max-width:96vw;max-height:96vh;object-fit:contain";
+  overlay.appendChild(big);
+  const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = (event) => { if (event.key === "Escape") close(); };
+  overlay.addEventListener("click", close);
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(overlay);
+}
+// one listener for the whole page; only images of st.image (stImage) react
+document.addEventListener("click", (event) => {
+  const img = event.target;
+  if (img.tagName === "IMG" && img.closest('[data-testid="stImage"]')) show(img.src);
+});
+const style = document.createElement("style");
+style.textContent = '[data-testid="stImage"] img { cursor: zoom-in; }';
+document.head.appendChild(style);
+"""
+INSTALL_FULLSCREEN = (
+    "<script>const page = window.parent.document;"
+    "if (!page.getElementById('mmcqa-fullscreen')) {"
+    "const tag = page.createElement('script'); tag.id = 'mmcqa-fullscreen';"
+    f"tag.textContent = {json.dumps(FULLSCREEN_SCRIPT)}; page.head.appendChild(tag);"
+    "}</script>"
+)
+
+
+def clickable_image(image: Image.Image) -> None:
+    """The image as st.image shows it; a click on it shows it fullscreen on a dark overlay (click or Esc closes).
+
+    st.image has no click handler, so a tiny iframe (same origin as the page) installs one script in the page, once,
+    that listens for clicks on st.image images. It needs only Streamlit's `stImage` test id; the hover icon of
+    st.image works either way."""
+    st.image(image, width="stretch")
+    components.html(INSTALL_FULLSCREEN, height=0)
 
 
 def chat_page() -> None:
@@ -277,18 +353,20 @@ def chat_page() -> None:
     if st.sidebar.button("Clear chat", width="stretch"):
         st.session_state.chat = []
 
-    image, text = st.columns([2, 3])
-    image.image(picked["image"])
+    image, text = st.columns([1, 2])
+    with image:  # the whole image, always in view: only the chat scrolls
+        clickable_image(picked["image"])
     question = None
     if picked["id"] is not None:
-        text.markdown(f"**Dataset question.** {picked['question']}")
-        if text.button("Ask the dataset question"):
+        image.markdown(f"**Dataset question.** {picked['question']}")
+        if image.button("Ask the dataset question"):
             question = picked["question"]
-    typed = st.chat_input("Ask about this image")
+    chat_box = text.container(height=CHAT_HEIGHT)
+    typed = text.chat_input("Ask about this image")  # in a column it sits under the chat box, not at the page bottom
     question = typed or question
-    if question:
-        ask(question, picked, adapter, prompt_id)
-    with text:
+    with chat_box:
+        if question:
+            ask(question, picked, adapter, prompt_id)
         show_turns(picked["key"])
 
 

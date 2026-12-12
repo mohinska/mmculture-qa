@@ -71,6 +71,16 @@ def _official():
     return backbone
 
 
+def f1_one(answer: str, gold: str) -> float:
+    """Official BERTScore F1 of one answer, for the viewer chat. Same scorer and cleaning as evaluate(); writes nothing.
+
+    An empty answer scores 0, as on the leaderboard."""
+    if not (answer or "").strip():
+        return 0.0
+    bb = _official()
+    return bb.get_scorer().score([bb._clean(answer)], [bb._clean(gold)], verbose=False, batch_size=1)[2].item()
+
+
 def evaluate(preds_path: str | Path, split: str = "dev", group_by: str = "category") -> dict:
     """Scores a preds file ({"id", "answer", "lang"} rows) against the gold answers of `split` (qa task)
     with the official scorer. Gold is cut to the ids present in the preds file (subsets).
