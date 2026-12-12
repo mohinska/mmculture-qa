@@ -1,7 +1,7 @@
 python-dotenv
 pandas
 tqdm
-huggingface_hub
+huggingface_hub<1.0  # transformers 4.57 needs < 1.0; with 0.x the CLI is `hf repo create`, not `hf repos create`
 jupyter
 
 # optional experiment tracking (off without WANDB_API_KEY)

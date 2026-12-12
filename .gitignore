@@ -10,6 +10,8 @@ models/*
 /asr/
 /preds/
 /index/
+# huggingface_hub download metadata (scripts/hub_sync.py pull)
+.cache/
 
 # python / jupyter / os
 __pycache__/

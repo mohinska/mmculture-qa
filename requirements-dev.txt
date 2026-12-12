@@ -8,3 +8,5 @@ whisper-normalizer
 # imported by the modules the tests cover: numpy (t2_text retrieval: rag.py, knowledge.py), pandas (t2_text viewer)
 numpy
 pandas
+# common/hub.py (Hub sync of preds and adapters)
+huggingface_hub

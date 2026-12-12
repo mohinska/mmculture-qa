@@ -21,9 +21,9 @@ Only off-the-shelf checkpoints from the Hugging Face Hub, loaded by name, so the
 - `models/<name>/checkpoints/` holds the last two training checkpoints, only for resuming; do not upload them.
 - Answer with it: `scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name>`. The preds file name gets
   `-<name>` after the model name.
-- Download `models/<name>/` (without `checkpoints/`) from the Kaggle output into `models/` locally.
-- Optional: upload to the Hugging Face Hub as a **private** repo, either `train_lora.py --push-to-hub <user>/mmcqa-<name>`
-  (needs an HF token with write access) or `huggingface-cli upload <user>/mmcqa-<name> models/<name> --exclude "checkpoints/*"`.
+- The notebooks upload the adapter to its own private repo `<org>/mmcqa-<name>` of the team org
+  (`python scripts/hub_sync.py push-adapter <name>`, without `checkpoints/`); get it with
+  `python scripts/hub_sync.py pull-adapter <name>` (docs/hub.md).
 - Put the Hub id and the commit hash in `results/experiments.md` next to the run's score.
 
 Model card checklist for each uploaded adapter:
