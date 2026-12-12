@@ -1,12 +1,12 @@
-"""Run outputs and LoRA adapters on the Hugging Face Hub, in private repos of the team's HF organization.
+"""Run outputs and LoRA adapters on the Hugging Face Hub, in private repos of your HF account.
 
-- Runs repo (a dataset repo, id in HF_RUNS_REPO, e.g. `<org>/mmcqa-runs`): `preds/` (with the `.meta.json` and
+- Runs repo (a dataset repo, id in HF_RUNS_REPO, e.g. `ohinska/mmcqa-runs`): `preds/` (with the `.meta.json` and
   `.scores.jsonl` files next to each preds file), `asr/` and `index/`, at the same paths as under MMCQA_OUT. Every
   upload is a commit, so the older versions of a file stay in the repo history.
-- One model repo per LoRA adapter: `<org>/mmcqa-<name>` (the naming of models/README.md), the `models/<name>/`
-  folder without `checkpoints/`.
+- One model repo per LoRA adapter: `<owner>/mmcqa-<name>`, same owner as the runs repo (the naming of
+  models/README.md), the `models/<name>/` folder without `checkpoints/`.
 
-Needs HF_TOKEN with write access to the organization for uploads (read access is enough to download).
+Needs HF_TOKEN with write access for uploads (read access is enough to download).
 """
 
 from __future__ import annotations
@@ -25,15 +25,15 @@ DEFAULT_PULL = ("preds/*", "asr/*")  # index/ is large and only needed by retrie
 
 
 def runs_repo() -> str:
-    """The runs dataset repo id, from HF_RUNS_REPO (.env, a Kaggle/Colab secret or a Space variable)."""
+    """The runs dataset repo id, from HF_RUNS_REPO (.env or a Kaggle/Colab secret)."""
     repo = os.environ.get(RUNS_REPO_ENV, "").strip()
     if not repo:
-        raise RuntimeError(f"{RUNS_REPO_ENV} is not set: put e.g. {RUNS_REPO_ENV}=<org>/mmcqa-runs into .env")
+        raise RuntimeError(f"{RUNS_REPO_ENV} is not set: put e.g. {RUNS_REPO_ENV}=<your HF user>/mmcqa-runs into .env")
     return repo
 
 
 def adapter_repo(name: str) -> str:
-    """`<org>/mmcqa-<name>`: the model repo of a LoRA adapter, in the organization of the runs repo."""
+    """`<owner>/mmcqa-<name>`: the model repo of a LoRA adapter, owned by the owner of the runs repo."""
     adapter_path(name)  # checks the name
     return f"{runs_repo().split('/')[0]}/mmcqa-{name}"
 

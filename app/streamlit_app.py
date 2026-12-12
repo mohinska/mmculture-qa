@@ -2,8 +2,8 @@
 
 - Browse runs: one dev example at a time, with the answers and BERTScore F1 of several runs. For error analysis and
   the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
-  there. With HF_RUNS_REPO set, a sidebar button pulls new runs from the team's runs repo on the Hugging Face Hub
-  (this is how the Space in space/ gets them).
+  there. With HF_RUNS_REPO set, a sidebar button pulls new runs from the runs repo on the Hugging Face Hub
+  (docs/hub.md).
 - Ask a model: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
   Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick.
@@ -189,7 +189,7 @@ def dev_rows() -> list[dict]:
 
 
 def pull_adapter_form() -> None:
-    """Sidebar field that downloads <org>/mmcqa-<name> into models/<name>/, if HF_RUNS_REPO is set."""
+    """Sidebar field that downloads <owner>/mmcqa-<name> into models/<name>/, if HF_RUNS_REPO is set."""
     if not os.environ.get(hub.RUNS_REPO_ENV):
         return
     with st.sidebar.form("pull_adapter", border=False):
@@ -241,8 +241,8 @@ def ask(question: str, picked: dict, adapter: str | None, prompt_id: str) -> Non
             processor, model = chat_model(adapter, device)
         with st.spinner("Answering"):
             answer = answer_image(processor, model, picked["image"], prompt, MAX_NEW_TOKENS)
-    except ModuleNotFoundError as err:  # e.g. the Space image has no torch
-        st.error(f"{err}. The chat needs torch, transformers and peft: run `make viewer` locally or on a GPU Space.")
+    except ModuleNotFoundError as err:  # e.g. an install without torch
+        st.error(f"{err}. The chat needs torch, transformers and peft: `pip install -r requirements.txt`.")
         return
     except (FileNotFoundError, KeyError) as err:  # train split, image index or knowledge base missing
         st.error(f"Prompt {prompt_id} cannot be built here: {err}")

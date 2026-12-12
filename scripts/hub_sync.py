@@ -1,13 +1,13 @@
-"""Upload or download run outputs and LoRA adapters: the team's private Hugging Face repos (src/mmcqa/common/hub.py).
+"""Upload or download run outputs and LoRA adapters: your private Hugging Face repos (src/mmcqa/common/hub.py).
 
-Needs HF_RUNS_REPO (e.g. <org>/mmcqa-runs) and HF_TOKEN in .env, or as Kaggle / Colab secrets.
+Needs HF_RUNS_REPO (e.g. ohinska/mmcqa-runs) and HF_TOKEN in .env, or as Kaggle / Colab secrets.
 
     python scripts/hub_sync.py push preds/t2_text_dev_en_X_Y.jsonl   # the preds file + its .meta.json, .scores.jsonl
     python scripts/hub_sync.py push preds asr                        # every file in these folders
     python scripts/hub_sync.py pull                                  # all of preds/ and asr/ from the Hub
     python scripts/hub_sync.py pull "preds/t2_text_dev_*" "index/*"  # only these files
-    python scripts/hub_sync.py push-adapter lora_r16_n4000           # models/<name>/ -> <org>/mmcqa-<name>
-    python scripts/hub_sync.py pull-adapter lora_r16_n4000           # <org>/mmcqa-<name> -> models/<name>/
+    python scripts/hub_sync.py push-adapter lora_r16_n4000           # models/<name>/ -> <owner>/mmcqa-<name>
+    python scripts/hub_sync.py pull-adapter lora_r16_n4000           # <owner>/mmcqa-<name> -> models/<name>/
 
 Paths are relative to MMCQA_OUT (the repo folder by default, /kaggle/working on Kaggle). A push that would replace a
 Hub jsonl file by one with fewer ids stops (pull first, or --force); older versions stay in the repo history.

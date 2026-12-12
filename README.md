@@ -293,7 +293,7 @@ mmculture-qa/
 │   ├── common/               #   used by both tasks
 │   │   ├── data.py           #     paths, load_split(), jsonl helpers, data checks, run meta
 │   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
-│   │   └── tracking.py       #     optional wandb
+│   │   └── hub.py            #     preds/, asr/, index/ and LoRA adapters on the Hugging Face Hub
 │   ├── t2_text/              #   Task 2, Textual VQA
 │   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1, rag_v1, rag_length_v1, rag_wiki_v1
 │   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
@@ -306,6 +306,7 @@ mmculture-qa/
 │       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
 ├── scripts/                  # command-line entry points
 │   ├── download_data.py      #   Hugging Face → data/
+│   ├── hub_sync.py           #   push/pull run outputs and adapters to/from our private HF repos
 │   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
 │   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
 │   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
@@ -330,7 +331,7 @@ mmculture-qa/
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
-├── docs/                     # proposal/, slides/, poster/
+├── docs/                     # proposal/, slides/, poster/, hub.md (where runs are saved)
 ├── data/README.md            # data card (the data itself is gitignored)
 ├── models/README.md          # where fine-tuned weights go (Hugging Face Hub)
 ├── requirements.txt          # runtime
@@ -385,10 +386,10 @@ Run `source .venv/bin/activate` again in every new terminal (or select `.venv` a
 
 | `.env` variable | Meaning |
 |---|---|
-| `HF_TOKEN` | Hugging Face read token ([settings/tokens](https://huggingface.co/settings/tokens)) |
+| `HF_TOKEN` | Hugging Face token ([settings/tokens](https://huggingface.co/settings/tokens)); write access to upload runs |
 | `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
-| `WANDB_API_KEY` | optional, Weights & Biases key; empty = tracking off (`mmcqa/common/tracking.py`). On Kaggle add it in Secrets |
+| `HF_RUNS_REPO` | your private runs repo on the Hub, e.g. `ohinska/mmcqa-runs`; empty = no sync ([docs/hub.md](docs/hub.md)). On Kaggle and Colab add it in Secrets |
 
 Download data. Everything (train, dev, devtest, both tasks):
 
@@ -419,7 +420,9 @@ python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] 
 
 ### Running models
 
-Generation runs on Kaggle (GPU T4 x2).
+Generation runs on Kaggle (GPU T4 x2). Every run is saved on the Hugging Face Hub, not in git: the notebooks push
+their preds and adapters to private repos with `scripts/hub_sync.py`, and `python scripts/hub_sync.py pull` brings
+them to `preds/` locally ([docs/hub.md](docs/hub.md)).
 
 Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
 

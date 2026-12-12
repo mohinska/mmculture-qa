@@ -1,17 +1,18 @@
-# Runs, adapters and the viewer on the Hugging Face Hub
+# Where runs are saved: the Hugging Face Hub
 
-Everything a run writes lives in private repos of the team's Hugging Face **organization** (a user's private repo
-cannot be shared; an organization's private repos are readable by all its members). Free orgs get 100 GB of private
-storage, far more than we need.
+Every run is saved on the Hugging Face Hub, in private repos of the person who ran it (not in git, not in wandb).
+`results/` (the metrics json files) and `results/experiments.md` stay in git, as before.
 
 | What | Where on the Hub | Local / Kaggle path |
 |---|---|---|
-| preds + `.meta.json` + `.scores.jsonl`, ASR transcripts, image index | dataset repo `ucu-mmculture/mmcqa-runs` | `preds/`, `asr/`, `index/` under `MMCQA_OUT` |
-| one LoRA adapter | model repo `ucu-mmculture/mmcqa-<name>` | `models/<name>/` (without `checkpoints/`) |
-| predictions viewer | Space `ucu-mmculture/mmcqa-viewer` (Docker, from `space/`) | `make viewer` |
+| preds + `.meta.json` + `.scores.jsonl`, ASR transcripts, image index | dataset repo `ohinska/mmcqa-runs` | `preds/`, `asr/`, `index/` under `MMCQA_OUT` |
+| one LoRA adapter (with `train_meta.json` and `train_log.json`, the loss every 5 steps) | model repo `ohinska/mmcqa-<name>` | `models/<name>/` (without `checkpoints/`) |
 
 Every upload is a commit, so the older versions of each file stay in the repo history (Files and versions > History).
-`results/` stays in git, as before.
+Private repos of a personal account are visible only to their owner, so each of us keeps their own runs repo (Task 2:
+`ohinska/...`, Task 1: the teammate's account). Free accounts get 100 GB of private storage.
+
+The predictions viewer runs locally (`make viewer`); its sidebar can pull new runs and adapters from the Hub.
 
 ## Commands
 
@@ -21,8 +22,8 @@ Every upload is a commit, so the older versions of each file stay in the repo hi
 python scripts/hub_sync.py pull                                   # preds/ and asr/ from the Hub
 python scripts/hub_sync.py pull "preds/t2_text_dev_*" "index/*"   # only these files
 python scripts/hub_sync.py push preds/<file>.jsonl                # the file + its .meta.json and .scores.jsonl
-python scripts/hub_sync.py push preds asr                         # whole folders
-python scripts/hub_sync.py push-adapter lora_r16_n4000
+python scripts/hub_sync.py push preds asr                         # whole folders (a missing one is skipped)
+python scripts/hub_sync.py push-adapter lora_r16_n4000            # models/<name>/ -> <owner>/mmcqa-<name>
 python scripts/hub_sync.py pull-adapter lora_r16_n4000
 ```
 
@@ -31,50 +32,35 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
 
 ## Usual loop
 
-1. Kaggle or Colab notebook (`notebooks/22`, `25`-`27`): pulls the adapter and earlier outputs it needs, runs, pushes its preds
-   (and adapter) at the end. Secrets: `HF_TOKEN` (write) and `HF_RUNS_REPO`.
+1. Kaggle or Colab notebook (`notebooks/22`, `24`-`27`): pulls the adapter and earlier outputs it needs, runs, pushes
+   its preds (and adapter) at the end. Secrets: `HF_TOKEN` (write) and `HF_RUNS_REPO`.
 2. Locally: `python scripts/hub_sync.py pull`, `make reproduce PREDS=preds/<file>.jsonl` (writes the scores and
    `results/`), then `python scripts/hub_sync.py push preds/<file>.jsonl` to add the scores; commit `results/`.
-3. Viewer Space: "Pull new runs from the Hub" in the sidebar.
+3. `make viewer`, or "Pull new runs from the Hub" in its sidebar.
 
-## One-time setup (done once, by one person)
+## Setup (once per person)
 
-1. Create an organization: https://huggingface.co/organizations/new (free plan). Invite the teammate: org page >
-   Settings > Members > Invite, role `write`.
-2. Token: https://huggingface.co/settings/tokens > Create new token > Write (or fine-grained with write access to the
-   org's repos and read access to `QCRI/MMCQA-SemEval27`). Put it into `HF_TOKEN` in `.env`.
-3. Add `HF_RUNS_REPO=ucu-mmculture/mmcqa-runs` to `.env`, then:
+1. Token: https://huggingface.co/settings/tokens > Create new token > Write. Put it into `HF_TOKEN` in `.env`.
+   The same account must have accepted the terms of `QCRI/MMCQA-SemEval27` (for `scripts/download_data.py`).
+2. Add `HF_RUNS_REPO=<your HF user>/mmcqa-runs` to `.env` (Task 2: `ohinska/mmcqa-runs`).
+3. `pip install -r requirements.txt` keeps `huggingface_hub` below 1.0 (needed by `transformers` 4.57); its CLI is
+   `hf repo create` (in 1.x: `hf repos create`). Then create the repo and upload what you have:
 
    ```bash
    hf auth login
-   hf repo create ucu-mmculture/mmcqa-runs --repo-type dataset --private
+   hf repo create <your HF user>/mmcqa-runs --repo-type dataset --private
    python scripts/hub_sync.py push preds asr
    ```
 
+   Adapter repos are created by `push-adapter` (private, same owner as the runs repo).
 4. Kaggle: Add-ons > Secrets: `HF_TOKEN`, `HF_RUNS_REPO`. Colab: the key icon, same two names, notebook access on.
-5. Viewer Space (the code it runs comes from `main` on GitHub, so push the `space/` and `hub.py` commits first):
 
-   ```bash
-   hf repo create ucu-mmculture/mmcqa-viewer --repo-type space --space_sdk docker --private
-   python -c "import os; from mmcqa.common import data; from huggingface_hub import HfApi; HfApi().add_space_secret('ucu-mmculture/mmcqa-viewer', 'HF_TOKEN', os.environ['HF_TOKEN'])"
-   python -c "from huggingface_hub import HfApi; HfApi().add_space_variable('ucu-mmculture/mmcqa-viewer', 'HF_RUNS_REPO', 'ucu-mmculture/mmcqa-runs')"
-   hf upload ucu-mmculture/mmcqa-viewer space . --repo-type space
-   ```
+## Task 1 (teammate)
 
-   (The two `python -c` lines put the token from `.env` and the runs repo id into the Space's Settings > Variables and
-   secrets; the same can be done by hand there.) The commands are for `huggingface_hub` 0.x, which `transformers`
-   4.57 needs: in 1.x and later the CLI is `hf repos create` and `hf spaces secrets add`.
+The same steps with your own account: your token, `HF_RUNS_REPO=<your HF user>/mmcqa-runs`, `hf repo create` as in
+setup step 3. After a run: `python scripts/hub_sync.py push preds/t1_speech_cascade_dev_en_<model>_<prompt>.jsonl`
+or `push asr/<split>_en_<model>.jsonl`; on Kaggle add the two secrets and a last cell
+`!python scripts/hub_sync.py push preds asr`.
 
-   The first start downloads the dev images (about 200 MB), a few minutes. Open it at
-   `https://huggingface.co/spaces/ucu-mmculture/mmcqa-viewer` while logged in as an org member.
-
-## For a teammate joining (e.g. Task 1)
-
-1. Accept the org invite (email or https://huggingface.co/notifications).
-2. Own token with write access (step 2 above) into `HF_TOKEN` in `.env`, and `HF_RUNS_REPO=ucu-mmculture/mmcqa-runs`.
-3. `git pull`, `pip install -r requirements.txt` (keeps `huggingface_hub` below 1.0), then
-   `python scripts/hub_sync.py pull`: all team runs land in `preds/` and `asr/`.
-4. After a run: `python scripts/hub_sync.py push preds/t1_speech_cascade_dev_en_<model>_<prompt>.jsonl` (or
-   `push asr/<split>_en_<model>.jsonl` for transcripts). On Kaggle: the two secrets and a last cell
-   `!python scripts/hub_sync.py push preds asr`.
-5. Only push your own files: a push replaces the Hub copy of the same name (the history keeps the old one).
+Each runs repo is visible only to its owner, so a file the other person needs (for example Task 1 preds for a shared
+table) is sent to them directly. One shared repo would need an HF organization, which we do not use.
