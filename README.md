@@ -7,7 +7,11 @@ Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.
 
 ## Demo
 
-`make viewer` opens a Streamlit app (`app/streamlit_app.py`) that shows one dev example at a time: the image, the
+```bash
+make viewer
+```
+
+This opens a Streamlit app (`app/streamlit_app.py`) that shows one dev example at a time: the image, the
 question, the gold answer and the answers of several runs side by side, each with its BERTScore F1. Runs are the
 scored `preds/t2_text_dev_*` files (`make reproduce` first); examples can be filtered, searched and sorted by score or
 by the score gap between two runs, which is how we pick examples for error analysis and the poster.
@@ -216,19 +220,56 @@ For Spoken VQA, the train and dev audio is synthetic while the test audio is rea
 Needs Python 3.11 or 3.12 (`brew install python@3.12` on a Mac): faster-whisper depends on onnxruntime, which
 has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup PYTHON=python3.11` for 3.11).
 
-```bash
-git clone https://github.com/mohinska/mmculture-qa.git && cd mmculture-qa
-make setup                 # .venv, requirements + dev tools, pre-commit hooks, .env from .env.example
-# put your Hugging Face read token into HF_TOKEN in .env
-source .venv/bin/activate   # in every new terminal; then `python` is the venv's 3.12
-python scripts/download_data.py dev devtest train   # data/ (needs HF_TOKEN); --task qa = Task 2 only, no audio
-make test                  # unit tests, no data needed
-make reproduce             # downloads dev, scores preds/t2_text_dev_en_*.jsonl into results/
-make viewer                # browse the scored dev preds side by side (Streamlit)
-```
+1. Clone the repo:
+
+   ```bash
+   git clone https://github.com/mohinska/mmculture-qa.git
+   cd mmculture-qa
+   ```
+
+2. Create `.venv` with requirements, dev tools, pre-commit hooks and `.env` (copied from `.env.example`):
+
+   ```bash
+   make setup
+   ```
+
+3. Put your Hugging Face read token into `HF_TOKEN` in `.env`, then activate the venv (again in every new terminal;
+   after that `python` is the venv's 3.12):
+
+   ```bash
+   source .venv/bin/activate
+   ```
+
+4. Download the data into `data/` (needs `HF_TOKEN`; add `--task qa` for Task 2 only, without audio):
+
+   ```bash
+   python scripts/download_data.py dev devtest train
+   ```
+
+5. Run the unit tests (no data needed):
+
+   ```bash
+   make test
+   ```
+
+6. Download dev and score `preds/t2_text_dev_en_*.jsonl` into `results/`:
+
+   ```bash
+   make reproduce
+   ```
+
+7. Browse the scored dev preds side by side (Streamlit):
+
+   ```bash
+   make viewer
+   ```
 
 Predictions are generated on Kaggle (see Running models) and are not in the repo, so `make reproduce` scores the
-preds files you have locally (`make reproduce PREDS=preds/<file>.jsonl` for one file).
+preds files you have locally. To score one file:
+
+```bash
+make reproduce PREDS=preds/<file>.jsonl
+```
 
 ## Repository structure
 
@@ -298,16 +339,34 @@ mmculture-qa/
 
 ### Setup
 
+Without `make`, step by step. Clone the repo:
+
 ```bash
 git clone https://github.com/mohinska/mmculture-qa.git
 cd mmculture-qa
-python3.12 -m venv .venv && source .venv/bin/activate   # Python 3.11 or 3.12
+```
+
+Create and activate the venv (Python 3.11 or 3.12):
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+```
+
+Install the requirements and the `mmcqa` package from `src/` (editable):
+
+```bash
 pip install -r requirements.txt
-pip install -e .            # the mmcqa package from src/, editable
+pip install -e .
+```
+
+Create `.env` and fill it in (see the table below):
+
+```bash
 cp .env.example .env
 ```
 
-`source .venv/bin/activate` again in every new terminal (or select `.venv` as the Jupyter kernel). Without it,
+Run `source .venv/bin/activate` again in every new terminal (or select `.venv` as the Jupyter kernel). Without it,
 `python` is not found or is the system one.
 
 | `.env` variable | Meaning |
@@ -317,9 +376,21 @@ cp .env.example .env
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
 | `WANDB_API_KEY` | optional, Weights & Biases key; empty = tracking off (`mmcqa/common/tracking.py`). On Kaggle add it in Secrets |
 
-Download data:
+Download data. Everything (train, dev, devtest, both tasks):
 
 ```bash
+python scripts/download_data.py train dev devtest
+```
+
+Task 2 only (no audio):
+
+```bash
+python scripts/download_data.py train dev devtest --task qa
+```
+
+Full syntax:
+
+```text
 python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [--list]
 ```
 
@@ -338,35 +409,94 @@ Generation runs on Kaggle (GPU T4 x2).
 
 Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
 
+The commands below use the dev subset of 200 items (`--split dev --n 200`); change `<...>` before running.
+
+**Task 2, zero-shot or few-shot** (`notebooks/20_baselines.ipynb`):
+
 ```bash
-# Task 2
-python scripts/run_vlm.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
-# Task 2: LoRA fine-tuning (notebooks/24_lora_train.ipynb), then answers with the adapter
-python scripts/train_lora.py --name <name> --n <n>
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split <split> --n <n>
-# Task 2: retrieval by image (notebooks/26_rag.ipynb): image index once, then a rag_* prompt
-python scripts/build_image_index.py --splits train dev devtest
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_v1 --split <split> --n <n>
-# Task 2: Wikipedia background (needs Internet): knowledge base once, then rag_wiki_v1
-python scripts/build_wiki_kb.py
-# Task 1: ASR
-python scripts/run_asr.py --model <asr-model> --split <split> --n <n>
-# Task 1: cascade
-python scripts/run_cascade.py --model <hf-id> --prompt-id <prompt> --split <split> --n <n>
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id gold_style_v1 --split dev --n 200
 ```
 
-Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1` | `rag_v1` | `rag_length_v1` | `rag_wiki_v1`; `official` only for Qwen2.5-Omni; all but `plain` and `gold_style_v1` need the train jsonl, `rag_*` also the image index, `rag_wiki_v1` also `build_wiki_kb.py`: `python scripts/download_data.py train --task qa --no-media`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
+**Task 2, LoRA** (`notebooks/24_lora_train.ipynb`). Train the adapter:
+
+```bash
+python scripts/train_lora.py --name <name> --n 4000
+```
+
+Then answer with it:
+
+```bash
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split dev --n 200
+```
+
+**Task 2, retrieval by image** (`notebooks/26_rag.ipynb`). Build the image index once:
+
+```bash
+python scripts/build_image_index.py --splits train dev devtest
+```
+
+Then use a `rag_*` prompt:
+
+```bash
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_v1 --split dev --n 200
+```
+
+**Task 2, Wikipedia background** (needs Internet). Build the knowledge base once:
+
+```bash
+python scripts/build_wiki_kb.py
+```
+
+Then use `rag_wiki_v1`:
+
+```bash
+python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_wiki_v1 --split dev --n 200
+```
+
+**Task 1, ASR:**
+
+```bash
+python scripts/run_asr.py --model <asr-model> --split dev --n 200
+```
+
+**Task 1, cascade:**
+
+```bash
+python scripts/run_cascade.py --model <hf-id> --prompt-id gold_style_v1 --split dev --n 200
+```
+
+Prompts other than `plain` and `gold_style_v1` need the train jsonl:
+
+```bash
+python scripts/download_data.py train --task qa --no-media
+```
+
+Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1` | `rag_v1` | `rag_length_v1` | `rag_wiki_v1`; `official` only for Qwen2.5-Omni; all but `plain` and `gold_style_v1` need the train jsonl, `rag_*` also the image index, `rag_wiki_v1` also `build_wiki_kb.py`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
 
 ### Scoring
 
 Scoring runs locally, in its own venv, apart from the VLM stack. Use the venv from Setup.
 
-Score a preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see `notebooks/20_baselines.ipynb`, section Scoring).
+Score one preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see `notebooks/20_baselines.ipynb`, section Scoring):
+
+```bash
+make reproduce PREDS=preds/<file>.jsonl
+```
+
+All `t2_text` dev preds files at once:
+
+```bash
+make reproduce
+```
 
 ### Submitting
 
 1. Run the model on the split to submit (devtest or test) with `--n 0` (all items), see Running models.
-2. `python scripts/make_submission.py --preds preds/<file>.jsonl` writes `submissions/<name>/prediction.zip` and runs the official format checker.
+2. Write `submissions/<name>/prediction.zip` and run the official format checker:
+
+   ```bash
+   python scripts/make_submission.py --preds preds/<file>.jsonl
+   ```
 
 ### Outputs
 
@@ -393,10 +523,22 @@ Score a preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics
 
 ## Development
 
+Lint, the same check CI runs (`.github/workflows/lint.yml`):
+
 ```bash
-ruff check . && ruff format --check .   # what CI runs (.github/workflows/lint.yml)
-ruff check --fix . && ruff format .     # auto-fix
-pytest                                  # tests/: data loading, WER, submission format, no copied code
+make lint
+```
+
+Auto-fix lint and formatting:
+
+```bash
+ruff check --fix . && ruff format .
+```
+
+Tests (`tests/`: data loading, WER, submission format, no copied code):
+
+```bash
+make test
 ```
 
 `make setup` installs pre-commit hooks that run the same checks on every commit.
