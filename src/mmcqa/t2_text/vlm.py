@@ -53,11 +53,14 @@ def quant_config(dtype: str, load_4bit: bool):
     )
 
 
-def load_vlm(model_id: str, dtype: str = "float16", load_4bit: bool = False, adapter: str | None = None) -> tuple:
+def load_vlm(
+    model_id: str, dtype: str = "float16", load_4bit: bool = False, adapter: str | None = None, device_map: str = "auto"
+) -> tuple:
     """(processor, model) for an image-text-to-text model from the HF Hub, optionally with a LoRA adapter.
 
     adapter: folder written by scripts/train_lora.py. Its processor is used, so images get the same size cap as in
     training. The adapter is merged into the weights (faster generation) unless the base model is 4-bit.
+    device_map: "auto" (GPUs, then CPU) or one device such as "mps" (the viewer chat on a Mac).
     """
     import torch
     from transformers import AutoModelForImageTextToText, AutoProcessor
@@ -66,7 +69,7 @@ def load_vlm(model_id: str, dtype: str = "float16", load_4bit: bool = False, ada
     model = AutoModelForImageTextToText.from_pretrained(
         model_id,
         torch_dtype=getattr(torch, dtype),
-        device_map="auto",
+        device_map=device_map,
         quantization_config=quant_config(dtype, load_4bit),
     )
     if adapter:
@@ -90,10 +93,17 @@ def answer_vlm(
     processor, model, image_path: str, question: str, prompt_id: str, max_new_tokens: int, image_id: str | None = None
 ) -> str:
     """Greedy answer to one question about one image. image_id: dataset `id`, needed by retrieval prompts (rag_*)."""
-    import torch
     from PIL import Image
 
-    messages = chat_messages(Image.open(image_path).convert("RGB"), build_prompt(question, prompt_id, image_id))
+    image = Image.open(image_path).convert("RGB")
+    return answer_image(processor, model, image, build_prompt(question, prompt_id, image_id), max_new_tokens)
+
+
+def answer_image(processor, model, image, prompt: str, max_new_tokens: int) -> str:
+    """Greedy answer to a ready prompt about a PIL image (an uploaded one too: the viewer chat)."""
+    import torch
+
+    messages = chat_messages(image, prompt)
     inputs = processor.apply_chat_template(
         messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
     ).to(model.device)

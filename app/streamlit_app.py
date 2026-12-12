@@ -1,17 +1,29 @@
-"""Task 2 predictions viewer: one dev example at a time, with the answers and BERTScore F1 of several runs.
+"""Task 2 predictions viewer, two pages.
 
-For error analysis and the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote;
-nothing is generated or scored here.
+- Browse runs: one dev example at a time, with the answers and BERTScore F1 of several runs. For error analysis and
+  the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
+  there. With HF_RUNS_REPO set, a sidebar button pulls new runs from the team's runs repo on the Hugging Face Hub
+  (this is how the Space in space/ gets them).
+- Ask a model: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
+  adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
+  Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick.
 
     make viewer        # same as: streamlit run app/streamlit_app.py
 """
 
+import os
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from PIL import Image
 
+from mmcqa.common import hub
+from mmcqa.common.data import load_split
+from mmcqa.t2_text import chat
+from mmcqa.t2_text.prompts import build_prompt
 from mmcqa.t2_text.viewer import answer_col, build_table, f1_col, list_runs, scores_path
+from mmcqa.t2_text.vlm import MAX_NEW_TOKENS, answer_image
 
 SPLIT = "dev"  # the only split with gold answers
 DEFAULT_RUNS = (  # zero-shot baseline, best prompt, LoRA
@@ -29,6 +41,16 @@ ORDER_SPREAD = "F1 spread across runs (max - min)"
 def load_table(run_names: tuple[str, ...]) -> pd.DataFrame:
     runs = list_runs(SPLIT)
     return build_table(SPLIT, {name: runs[name] for name in run_names})
+
+
+def pull_button() -> None:
+    """Sidebar button that downloads the dev preds and scores from the runs repo, if HF_RUNS_REPO is set."""
+    if not os.environ.get(hub.RUNS_REPO_ENV):
+        return
+    if st.sidebar.button("Pull new runs from the Hub", width="stretch"):
+        with st.spinner(f"Downloading preds from {hub.runs_repo()}"):
+            hub.pull([f"preds/t2_text_{SPLIT}_*"])
+        load_table.clear()
 
 
 def pick_runs() -> list[str]:
@@ -132,9 +154,9 @@ def show_list(table: pd.DataFrame, runs: list[str]) -> None:
         st.dataframe(table[columns], hide_index=True, column_config=config)
 
 
-def main() -> None:
-    st.set_page_config(page_title="MMCultureQA Task 2 viewer", layout="wide")
+def browse_page() -> None:
     st.title("MMCultureQA, Task 2: predictions viewer")
+    pull_button()
     runs = pick_runs()
     table = load_table(tuple(runs))
     st.sidebar.caption(f"{len(table)} {SPLIT} examples answered by every chosen run")
@@ -147,6 +169,130 @@ def main() -> None:
     show_example(pick_example(table), runs)
     st.divider()
     show_list(table, runs)
+
+
+# ---------------------------------------------------------------- Ask a model
+
+NO_ADAPTER = "base model (no adapter)"
+SOURCE_DEV = "dev example"
+SOURCE_UPLOAD = "upload"
+
+
+@st.cache_resource(max_entries=1, show_spinner=False)  # one model in memory: another adapter replaces it
+def chat_model(adapter: str | None, device: str) -> tuple:
+    return chat.load_chat_model(adapter, device)
+
+
+@st.cache_data
+def dev_rows() -> list[dict]:
+    return load_split("qa", SPLIT)
+
+
+def pull_adapter_form() -> None:
+    """Sidebar field that downloads <org>/mmcqa-<name> into models/<name>/, if HF_RUNS_REPO is set."""
+    if not os.environ.get(hub.RUNS_REPO_ENV):
+        return
+    with st.sidebar.form("pull_adapter", border=False):
+        name = st.text_input("Download an adapter from the Hub", placeholder="lora_r16_n4000").strip()
+        if st.form_submit_button("Download", width="stretch") and name:
+            try:
+                with st.spinner(f"Downloading {hub.adapter_repo(name)}"):
+                    hub.pull_adapter(name)
+            except (ValueError, OSError) as err:  # bad name, missing repo, no access (HTTP errors are OSErrors)
+                st.error(f"Could not download adapter {name}: {err}")
+
+
+def pick_adapter() -> str | None:
+    pull_adapter_form()
+    names = chat.local_adapters()
+    choice = st.sidebar.selectbox("Model", [NO_ADAPTER, *names], index=1 if names else 0)
+    if not names:
+        st.sidebar.caption("No adapters in models/. Get one: `python scripts/hub_sync.py pull-adapter <name>`")
+    st.sidebar.caption(f"Base: {chat.BASE_MODEL}. Loads at the first question (and after a model change): ~1 min.")
+    return None if choice == NO_ADAPTER else choice
+
+
+def pick_image() -> dict:
+    """The asked image: {"key", "image", "id", "question", "gold"}; id, question and gold only for dev examples."""
+    source = st.sidebar.radio("Image", [SOURCE_DEV, SOURCE_UPLOAD], horizontal=True)
+    if source == SOURCE_UPLOAD:
+        upload = st.sidebar.file_uploader("Image file", type=["jpg", "jpeg", "png", "webp"])
+        if upload is None:
+            st.info("Upload an image in the sidebar.")
+            st.stop()
+        image = Image.open(upload).convert("RGB")
+        return {"key": f"upload {upload.file_id}", "image": image, "id": None, "question": "", "gold": None}
+    rows = dev_rows()
+    number = st.sidebar.number_input(f"Dev example (1-{len(rows)})", 1, len(rows))
+    row = rows[number - 1]
+    if not Path(row["image_path"]).is_file():
+        st.warning(f"Image not found: {row['image_path']}. Run `python scripts/download_data.py {SPLIT}`")
+        st.stop()
+    image = Image.open(row["image_path"]).convert("RGB")
+    return {"key": row["id"], "image": image, "id": row["id"], "question": row["question"], "gold": row["answer"]}
+
+
+def ask(question: str, picked: dict, adapter: str | None, prompt_id: str) -> None:
+    """Answers one question and adds the turn to the chat history of the session."""
+    try:
+        prompt = build_prompt(question, prompt_id, picked["id"])
+        device = chat.pick_device()
+        with st.spinner(f"Loading {adapter or chat.BASE_MODEL} on {device} (only once)"):
+            processor, model = chat_model(adapter, device)
+        with st.spinner("Answering"):
+            answer = answer_image(processor, model, picked["image"], prompt, MAX_NEW_TOKENS)
+    except ModuleNotFoundError as err:  # e.g. the Space image has no torch
+        st.error(f"{err}. The chat needs torch, transformers and peft: run `make viewer` locally or on a GPU Space.")
+        return
+    except (FileNotFoundError, KeyError) as err:  # train split, image index or knowledge base missing
+        st.error(f"Prompt {prompt_id} cannot be built here: {err}")
+        return
+    gold = picked["gold"] if question == picked["question"] else None  # gold only for the dataset question
+    turn = {"key": picked["key"], "question": question, "answer": answer, "gold": gold}
+    st.session_state.chat.append(turn | {"model": adapter or NO_ADAPTER, "prompt_id": prompt_id})
+
+
+def show_turns(key: str) -> None:
+    for turn in [t for t in st.session_state.chat if t["key"] == key]:
+        st.chat_message("user").write(turn["question"])
+        with st.chat_message("assistant"):
+            st.write(turn["answer"] or "_(empty answer)_")
+            st.caption(f"{turn['model']} · prompt {turn['prompt_id']}")
+            if turn["gold"]:
+                st.caption(f"Gold answer: {turn['gold']}")
+
+
+def chat_page() -> None:
+    st.title("MMCultureQA, Task 2: ask a model")
+    st.session_state.setdefault("chat", [])
+    adapter = pick_adapter()
+    picked = pick_image()
+    prompts = chat.chat_prompts(with_retrieval=picked["id"] is not None)
+    default = chat.default_prompt(adapter, prompts)
+    prompt_id = st.sidebar.selectbox("Prompt", prompts, index=prompts.index(default))
+    st.sidebar.caption("Default: the adapter's training prompt. Each question is answered on its own, as in the eval.")
+    if st.sidebar.button("Clear chat", width="stretch"):
+        st.session_state.chat = []
+
+    image, text = st.columns([2, 3])
+    image.image(picked["image"])
+    question = None
+    if picked["id"] is not None:
+        text.markdown(f"**Dataset question.** {picked['question']}")
+        if text.button("Ask the dataset question"):
+            question = picked["question"]
+    typed = st.chat_input("Ask about this image")
+    question = typed or question
+    if question:
+        ask(question, picked, adapter, prompt_id)
+    with text:
+        show_turns(picked["key"])
+
+
+def main() -> None:
+    st.set_page_config(page_title="MMCultureQA Task 2 viewer", layout="wide")
+    pages = [st.Page(browse_page, title="Browse runs", default=True), st.Page(chat_page, title="Ask a model")]
+    st.navigation(pages, position="top").run()
 
 
 main()

@@ -16,6 +16,10 @@ question, the gold answer and the answers of several runs side by side, each wit
 scored `preds/t2_text_dev_*` files (`make reproduce` first); examples can be filtered, searched and sorted by score or
 by the score gap between two runs, which is how we pick examples for error analysis and the poster.
 
+The second page, **Ask a model**, answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or
+without a LoRA adapter from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using
+the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU).
+
 _(to fill in: GIF of the system answering a question, saved as `results/demo/demo.gif`)_
 
 ## Team
@@ -320,9 +324,9 @@ mmculture-qa/
 │   ├── 22_devtest_submission.ipynb  # best system on devtest, EvalAI upload
 │   ├── 23_fewshot_length.ipynb  # few-shot and answer-length prompts
 │   ├── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
-│   ├── 25_lora_full_eval.ipynb  # LoRA adapter on full dev + devtest submission (one T4 each)
-│   ├── 26_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
-│   └── 27_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
+│   ├── 25_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
+│   ├── 26_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
+│   └── 27_lora_colab.ipynb   #   LoRA on all train rows on Google Colab
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
@@ -439,7 +443,7 @@ Then answer with it:
 python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split dev --n 200
 ```
 
-**Task 2, retrieval by image** (`notebooks/26_rag.ipynb`). Build the image index once:
+**Task 2, retrieval by image** (`notebooks/25_rag.ipynb`). Build the image index once:
 
 ```bash
 python scripts/build_image_index.py --splits train dev devtest
