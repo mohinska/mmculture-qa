@@ -1,4 +1,4 @@
-"""Run outputs and LoRA adapters on the Hugging Face Hub, in private repos of your HF account.
+"""Run outputs and LoRA adapters on the Hugging Face Hub, in public repos of your HF account.
 
 - Runs repo (a dataset repo, id in HF_RUNS_REPO, e.g. `ohinska/mmcqa-runs`): `preds/` (with the `.meta.json` and
   `.scores.jsonl` files next to each preds file), `asr/` and `index/`, at the same paths as under MMCQA_OUT. Every
@@ -129,13 +129,13 @@ def pull(patterns: list[str] | tuple[str, ...] = DEFAULT_PULL) -> Path:
 
 
 def push_adapter(name: str) -> str:
-    """Uploads models/<name>/ (without checkpoints/) to its own private model repo. Returns the commit url."""
+    """Uploads models/<name>/ (without checkpoints/) to its own public model repo. Returns the commit url."""
     folder = adapter_path(name)
     if not (folder / "adapter_config.json").is_file():
         raise FileNotFoundError(f"{folder} has no adapter_config.json: train it first (scripts/train_lora.py)")
     repo = adapter_repo(name)
     api = HfApi(token=_token())
-    api.create_repo(repo, private=True, exist_ok=True)
+    api.create_repo(repo, private=False, exist_ok=True)
     info = api.upload_folder(
         repo_id=repo, folder_path=folder, ignore_patterns=["checkpoints/*"], commit_message=f"add adapter {name}"
     )

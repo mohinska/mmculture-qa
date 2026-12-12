@@ -307,7 +307,7 @@ mmculture-qa/
 │       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
 ├── scripts/                  # command-line entry points
 │   ├── download_data.py      #   Hugging Face → data/
-│   ├── hub_sync.py           #   push/pull run outputs and adapters to/from our private HF repos
+│   ├── hub_sync.py           #   push/pull run outputs and adapters to/from our public HF repos
 │   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
 │   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
 │   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
@@ -390,7 +390,7 @@ Run `source .venv/bin/activate` again in every new terminal (or select `.venv` a
 | `HF_TOKEN` | Hugging Face token ([settings/tokens](https://huggingface.co/settings/tokens)); write access to upload runs |
 | `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
-| `HF_RUNS_REPO` | your private runs repo on the Hub, e.g. `ohinska/mmcqa-runs`; empty = no sync ([docs/hub.md](docs/hub.md)). On Kaggle and Colab add it in Secrets |
+| `HF_RUNS_REPO` | your runs repo on the Hub, e.g. `ohinska/mmcqa-runs`; empty = no sync ([docs/hub.md](docs/hub.md)). On Kaggle and Colab add it in Secrets |
 
 Download data. Everything (train, dev, devtest, both tasks):
 
@@ -422,7 +422,7 @@ python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] 
 ### Running models
 
 Generation runs on Kaggle (GPU T4 x2). Every run is saved on the Hugging Face Hub, not in git: the notebooks push
-their preds and adapters to private repos with `scripts/hub_sync.py`, and `python scripts/hub_sync.py pull` brings
+their preds and adapters to their own Hub repos with `scripts/hub_sync.py`, and `python scripts/hub_sync.py pull` brings
 them to `preds/` locally ([docs/hub.md](docs/hub.md)).
 
 Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:

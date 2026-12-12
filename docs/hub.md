@@ -1,6 +1,8 @@
 # Where runs are saved: the Hugging Face Hub
 
-Every run is saved on the Hugging Face Hub, in private repos of the person who ran it (not in git).
+Every run is saved on the Hugging Face Hub, in repos of the person who ran it (not in git). The Task 2 repos
+(`mohinska/mmcqa-runs`, `mohinska/mmcqa-lora_r16_n4000`) are public, so anyone can pull them; they hold only ids, model
+answers and adapter weights, no dataset content, and the adapter is CC BY-NC like the training data.
 `results/` (the metrics json files) and `results/experiments.md` stay in git, as before.
 
 | What | Where on the Hub | Local / Kaggle path |
@@ -9,8 +11,10 @@ Every run is saved on the Hugging Face Hub, in private repos of the person who r
 | one LoRA adapter (with `train_meta.json` and `train_log.json`, the loss every 5 steps) | model repo `ohinska/mmcqa-<name>` | `models/<name>/` (without `checkpoints/`) |
 
 Every upload is a commit, so the older versions of each file stay in the repo history (Files and versions > History).
-Private repos of a personal account are visible only to their owner, so each of us keeps their own runs repo (Task 2:
-`ohinska/...`, Task 1: the teammate's account). Free accounts get 100 GB of private storage.
+Each of us keeps their own runs repo (Task 2: `mohinska/...`, Task 1: the teammate's account). New repos are created
+public (anyone can pull them, only the owner can push). What goes in is ids, model answers and adapters, never the
+dataset itself. The ASR transcripts in `asr/` are the exception: they repeat the spoken questions, which are CC BY-NC
+data, so keep a repo with `asr/` private (`hf repo create ... --private`, or Settings > Change visibility).
 
 The predictions viewer runs locally (`make viewer`); its sidebar can pull new runs and adapters from the Hub.
 
@@ -48,11 +52,11 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
 
    ```bash
    hf auth login
-   hf repo create <your HF user>/mmcqa-runs --repo-type dataset --private
+   hf repo create <your HF user>/mmcqa-runs --repo-type dataset
    python scripts/hub_sync.py push preds asr
    ```
 
-   Adapter repos are created by `push-adapter` (private, same owner as the runs repo).
+   Adapter repos are created by `push-adapter` (public, same owner as the runs repo).
 4. Kaggle: Add-ons > Secrets: `HF_TOKEN`, `HF_RUNS_REPO`. Colab: the key icon, same two names, notebook access on.
 
 ## Task 1 (teammate)
@@ -62,5 +66,6 @@ setup step 3. After a run: `python scripts/hub_sync.py push preds/t1_speech_casc
 or `push asr/<split>_en_<model>.jsonl`; on Kaggle add the two secrets and a last cell
 `!python scripts/hub_sync.py push preds asr`.
 
-Each runs repo is visible only to its owner, so a file the other person needs (for example Task 1 preds for a shared
-table) is sent to them directly. One shared repo would need an HF organization, which we do not use.
+To get the other person's runs, pull from their repo with
+`HF_RUNS_REPO=<their HF user>/mmcqa-runs python scripts/hub_sync.py pull`. If their repo is private, ask them for the
+file instead. One shared repo would need an HF organization, which we do not use.

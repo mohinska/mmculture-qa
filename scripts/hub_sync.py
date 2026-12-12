@@ -1,4 +1,4 @@
-"""Upload or download run outputs and LoRA adapters: your private Hugging Face repos (src/mmcqa/common/hub.py).
+"""Upload or download run outputs and LoRA adapters: your public Hugging Face repos (src/mmcqa/common/hub.py).
 
 Needs HF_RUNS_REPO (e.g. ohinska/mmcqa-runs) and HF_TOKEN in .env, or as Kaggle / Colab secrets.
 

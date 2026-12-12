@@ -14,6 +14,8 @@
 import json
 import os
 import random
+import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -22,7 +24,7 @@ import streamlit.components.v1 as components
 from PIL import Image
 
 from mmcqa.common import hub
-from mmcqa.common.data import load_split
+from mmcqa.common.data import REPO, load_split, split_path
 from mmcqa.common.metrics import f1_one
 from mmcqa.t2_text import chat
 from mmcqa.t2_text.prompts import build_prompt
@@ -39,6 +41,27 @@ FILTER_FIELDS = ("country", "category", "subcategory")
 ORDER_DATASET = "dataset order"
 ORDER_GAP = "F1 gap between two runs"
 ORDER_SPREAD = "F1 spread across runs (max - min)"
+
+
+def require_dev_data() -> None:
+    """On a machine without the dev data (data/ is not in git): a download button instead of a traceback."""
+    if split_path("qa", SPLIT).exists():
+        return
+    st.warning(f"The {SPLIT} data is not on this machine (data/ is not in git, the dataset is CC BY-NC).")
+    if not os.environ.get("HF_TOKEN"):
+        st.info(
+            "Put `HF_TOKEN=...` into `.env` and restart the app. The same Hugging Face account must have accepted "
+            "the terms of `QCRI/MMCQA-SemEval27`."
+        )
+    if st.button(f"Download the {SPLIT} data (text questions and images) from Hugging Face"):
+        script = REPO / "scripts" / "download_data.py"
+        with st.spinner("Downloading, a few minutes"):
+            done = subprocess.run([sys.executable, str(script), SPLIT, "--task", "qa"], capture_output=True, text=True)
+        if done.returncode:
+            st.error(f"Download failed:\n\n```\n{done.stderr[-1500:]}\n```")
+        else:
+            st.rerun()
+    st.stop()
 
 
 @st.cache_data
@@ -163,6 +186,7 @@ def show_list(table: pd.DataFrame, runs: list[str]) -> None:
 
 def browse_page() -> None:
     st.title("MMCultureQA, Task 2: predictions viewer")
+    require_dev_data()
     pull_button()
     runs = pick_runs()
     table = load_table(tuple(runs))
@@ -222,6 +246,7 @@ def pick_adapter() -> str | None:
 
 def pick_dev_row() -> dict:
     """A dev example found by a word in its question or gold answer, from a drop-down of questions, or with Random."""
+    require_dev_data()
     rows = dev_rows()
     text = st.sidebar.text_input("Search question or gold answer").strip().lower()
     if text:
