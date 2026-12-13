@@ -18,7 +18,8 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct, `length_v1` | 200 | 0.7995 | 17.62 | 0.348 | rejected: +0.008, below few-shot |
 | Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
 | Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
-| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | best on n=200; devtest: `notebooks/22_devtest_submission.ipynb` |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | first LoRA; devtest 0.8571 (below) |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1` | 200 | **0.8573** | 32.05 | 0.504 | main adapter from now on: all 10,000 train rows, +0.0002 over 4,000 (a tie on n=200); base of the RAG and MBR runs |
 | Qwen3-VL-4B-Instruct, `rag_v1` | 200 | 0.8119 | 19.67 | 0.369 | rejected: +0.020 over `gold_style_v1`, below `fewshot_length_v1` |
 | Qwen3-VL-4B-Instruct, `rag_length_v1` | 200 | 0.8202 | 22.29 | 0.396 | rejected: below `fewshot_length_v1` |
 | Qwen3-VL-4B-Instruct, `rag_wiki_v1` | 200 | 0.8101 | 19.36 | 0.365 | rejected: Wikipedia facts add nothing over `rag_v1` |
@@ -32,6 +33,7 @@ gold length of the 10 most similar train questions (TF-IDF over the question); `
 questions with their gold answers as text (no images); `fewshot_length_v1` does both.
 `lora_r16_n4000`: LoRA (rank 16, alpha 32, 1 epoch) on 4,000 train rows (seed 0) with the `gold_style_v1` prompt, loss on
 the answer tokens only (`notebooks/24_lora_train.ipynb`).
+`lora_r16_n10000`: the same setting on all 10,000 train rows (625 steps instead of 250); it is the main adapter now.
 `rag_*`: the `rag_v1` prompt adds the 3 nearest train rows by image (SigLIP2) and question as text, `rag_wiki_v1` also 2
 Wikipedia summaries of the closest entities (`notebooks/25_rag.ipynb`, Colab). The LoRA was trained without retrieval,
 so retrieval at inference costs about 0.009. MBR (`notebooks/27_mbr.ipynb`, Kaggle, 53 min): greedy plus 8 samples

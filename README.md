@@ -444,7 +444,7 @@ python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id gold_sty
 **Task 2, LoRA** (`notebooks/24_lora_train.ipynb`). Train the adapter:
 
 ```bash
-python scripts/train_lora.py --name <name> --n 4000
+python scripts/train_lora.py --name <name> --n 0
 ```
 
 Then answer with it:

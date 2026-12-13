@@ -8,8 +8,8 @@ Needs HF_TOKEN and the runs repos in .env, or as Kaggle / Colab secrets: HF_RUNS
     python scripts/hub_sync.py push preds asr                        # every file in these folders
     python scripts/hub_sync.py pull                                  # all of preds/ and asr/ from the Hub
     python scripts/hub_sync.py pull "preds/t2_text_dev_*" "index/*"  # only these files
-    python scripts/hub_sync.py push-adapter lora_r16_n4000           # models/<name>/ -> <owner>/mmcqa-<name>
-    python scripts/hub_sync.py pull-adapter lora_r16_n4000           # <owner>/mmcqa-<name> -> models/<name>/
+    python scripts/hub_sync.py push-adapter lora_r16_n10000           # models/<name>/ -> <owner>/mmcqa-<name>
+    python scripts/hub_sync.py pull-adapter lora_r16_n10000           # <owner>/mmcqa-<name> -> models/<name>/
 
 Paths are relative to MMCQA_OUT (the repo folder by default, /kaggle/working on Kaggle). A push that would replace a
 Hub jsonl file by one with fewer ids stops (pull first, or --force); older versions stay in the repo history.
