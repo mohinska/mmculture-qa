@@ -140,6 +140,28 @@ def answer_vlm(
 
 def answer_image(processor, model, image, prompt: str, max_new_tokens: int) -> str:
     """Greedy answer to a ready prompt about a PIL image (an uploaded one too: the viewer chat)."""
+    return generate_answers(processor, model, image, prompt, max_new_tokens, do_sample=False)[0]
+
+
+def sample_answers(
+    processor, model, image, prompt: str, max_new_tokens: int, k: int, temperature: float = 0.7, top_p: float = 0.9
+) -> list[str]:
+    """k sampled answers to a ready prompt about a PIL image (the candidates of scripts/run_vlm_mbr.py)."""
+    return generate_answers(
+        processor,
+        model,
+        image,
+        prompt,
+        max_new_tokens,
+        do_sample=True,
+        temperature=temperature,
+        top_p=top_p,
+        num_return_sequences=k,
+    )
+
+
+def generate_answers(processor, model, image, prompt: str, max_new_tokens: int, **generation) -> list[str]:
+    """The decoded answers of one generate() call; `generation` goes to generate() (do_sample, num_return_sequences)."""
     import torch
 
     messages = chat_messages(image, prompt)
@@ -147,5 +169,6 @@ def answer_image(processor, model, image, prompt: str, max_new_tokens: int) -> s
         messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
     ).to(model.device)
     with torch.inference_mode():
-        gen = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
-    return processor.batch_decode(gen[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True)[0].strip()
+        gen = model.generate(**inputs, max_new_tokens=max_new_tokens, **generation)
+    answers = processor.batch_decode(gen[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
+    return [answer.strip() for answer in answers]
