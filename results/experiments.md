@@ -18,8 +18,8 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct, `length_v1` | 200 | 0.7995 | 17.62 | 0.348 | rejected: +0.008, below few-shot |
 | Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
 | Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
-| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | first LoRA; devtest 0.8571 (below) |
-| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1` | 200 | **0.8573** | 32.05 | 0.504 | main adapter from now on: all 10,000 train rows, +0.0002 over 4,000 (a tie on n=200); base of the RAG and MBR runs |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | **main adapter**: 4,000 rows are enough; devtest 0.8571 (below) |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1` | 200 | 0.8573 | 32.05 | 0.504 | all 10,000 train rows: +0.0002 over 4,000 rows (a tie on n=200), so more data does not help; base of the notebook 25 and 27 dev runs |
 | Qwen3-VL-4B-Instruct, `rag_v1` | 200 | 0.8119 | 19.67 | 0.369 | rejected: +0.020 over `gold_style_v1`, below `fewshot_length_v1` |
 | Qwen3-VL-4B-Instruct, `rag_length_v1` | 200 | 0.8202 | 22.29 | 0.396 | rejected: below `fewshot_length_v1` |
 | Qwen3-VL-4B-Instruct, `rag_wiki_v1` | 200 | 0.8101 | 19.36 | 0.365 | rejected: Wikipedia facts add nothing over `rag_v1` |
@@ -34,7 +34,9 @@ gold length of the 10 most similar train questions (TF-IDF over the question); `
 questions with their gold answers as text (no images); `fewshot_length_v1` does both.
 `lora_r16_n4000`: LoRA (rank 16, alpha 32, 1 epoch) on 4,000 train rows (seed 0) with the `gold_style_v1` prompt, loss on
 the answer tokens only (`notebooks/24_lora_train.ipynb`).
-`lora_r16_n10000`: the same setting on all 10,000 train rows (625 steps instead of 250); it is the main adapter now.
+`lora_r16_n10000`: the same setting on all 10,000 train rows (625 steps instead of 250); only a check that more data does not
+help, and the base of the notebook 25 and 27 runs. The main adapters are the 4,000-row ones: `lora_r16_n4000` and
+`lora_rag_r16_n4000`.
 `lora_rag_r16_n4000`: the `lora_r16_n4000` setting, but each training row has the 3 retrieved train neighbours in its `rag_v1`
 prompt (the row itself is never retrieved), so training and answering match (`notebooks/26_lora_rag_train.ipynb`, Colab, 0.77 h
 training, 7 min for the 200 answers).
@@ -50,6 +52,7 @@ against the gold would reach 0.8907 (oracle, analysis only), greedy in that run 
 |---|---:|---:|---:|---:|---|
 | Qwen3-VL-4B-Instruct, `gold_style_v1` | 1000 | 0.7947 | 16.10 | 0.330 | first submission; dev 0.7914 (n=200) holds on devtest |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 1000 | **0.8571** | 32.05 | 0.513 | team logic-circus (v2), rank 25 on 2026-12-13; dev 0.8571 (n=200) holds on devtest; the top is 0.8839 |
+| Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` | 1000 | **0.8594** | 32.26 | 0.517 | team logic-circus (v3), rank 24 on 2026-12-13; +0.0023 over the plain LoRA (dev +0.004, so the gain is smaller on devtest); the top is 0.8839 |
 
 Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2_text/` by hand.
 

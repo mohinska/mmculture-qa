@@ -1,0 +1,39 @@
+{
+  "source": "EvalAI leaderboard (eval.qcri.org), Task 2, phase Dev-test, language en; team logic-circus (v3), rank 24 on 2026-12-13; copied from the leaderboard row (4 decimals)",
+  "submission_result": {
+    "BERTScore-F1": 0.8594,
+    "BERTScore-P": 0.8675,
+    "BERTScore-R": 0.8533,
+    "BLEU": 32.2633,
+    "ROUGE-L": 0.517,
+    "Coverage": 1.0
+  },
+  "preds": "t2_text_devtest_en_Qwen3-VL-4B-Instruct-lora_rag_r16_n4000_rag_v1.jsonl",
+  "split": "devtest",
+  "n": 1000,
+  "bertscore_f1": 0.8594,
+  "bertscore_p": 0.8675,
+  "bertscore_r": 0.8533,
+  "bleu": 32.2633,
+  "rouge_l": 0.517,
+  "coverage": 1.0,
+  "run": {
+    "settings": {
+      "task": "t2_text",
+      "adapter": "lora_rag_r16_n4000",
+      "retrieval": {
+        "embed_model": "google/siglip2-so400m-patch14-384",
+        "image_weight": 0.7
+      },
+      "model_id": "Qwen/Qwen3-VL-4B-Instruct",
+      "prompt_id": "rag_v1",
+      "max_new_tokens": 96,
+      "dtype": "float16",
+      "load_4bit": false,
+      "do_sample": false,
+      "seed": 0
+    },
+    "git_commit": "ea85a7b",
+    "date": "2026-12-13"
+  }
+}

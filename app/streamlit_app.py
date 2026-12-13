@@ -39,7 +39,7 @@ DEFAULT_RUNS = {  # Task 2: zero-shot baseline, best prompt, LoRA; Task 1: the f
     2: (
         "Qwen3-VL-4B-Instruct_gold_style_v1",
         "Qwen3-VL-4B-Instruct_fewshot_length_v1",
-        "Qwen3-VL-4B-Instruct-lora_r16_n10000_gold_style_v1",
+        "Qwen3-VL-4B-Instruct-lora_r16_n4000_gold_style_v1",
     ),
     1: (),
 }
@@ -312,7 +312,7 @@ def pull_adapter_form() -> None:
     except RuntimeError:
         return
     with st.sidebar.form("pull_adapter", border=False):
-        name = st.text_input("Download an adapter from the Hub", placeholder="lora_r16_n10000").strip()
+        name = st.text_input("Download an adapter from the Hub", placeholder="lora_r16_n4000").strip()
         if st.form_submit_button("Download", width="stretch") and name:
             try:
                 with st.spinner(f"Downloading {hub.adapter_repo(name)}"):

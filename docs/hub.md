@@ -1,7 +1,7 @@
 # Where runs are saved: the Hugging Face Hub
 
 Every run is saved on the Hugging Face Hub, in repos of the person who ran it (not in git). The Task 2 repos
-(`mohinska/mmcqa-runs`, `mohinska/mmcqa-lora_r16_n10000`) are public, so anyone can pull them; they hold only ids, model
+(`mohinska/mmcqa-runs`, `mohinska/mmcqa-lora_r16_n4000`) are public, so anyone can pull them; they hold only ids, model
 answers and adapter weights, no dataset content, and the adapter is CC BY-NC like the training data.
 `results/` (the metrics json files) and `results/experiments.md` stay in git, as before.
 
@@ -27,8 +27,8 @@ python scripts/hub_sync.py pull                                   # preds/ and a
 python scripts/hub_sync.py pull "preds/t2_text_dev_*" "index/*"   # only these files
 python scripts/hub_sync.py push preds/<file>.jsonl                # the file + its .meta.json and .scores.jsonl
 python scripts/hub_sync.py push preds asr                         # whole folders (a missing one is skipped)
-python scripts/hub_sync.py push-adapter lora_r16_n10000            # models/<name>/ -> <owner>/mmcqa-<name>
-python scripts/hub_sync.py pull-adapter lora_r16_n10000
+python scripts/hub_sync.py push-adapter lora_r16_n4000            # models/<name>/ -> <owner>/mmcqa-<name>
+python scripts/hub_sync.py pull-adapter lora_r16_n4000
 ```
 
 A push that would replace a Hub `.jsonl` file by one with fewer ids (an n=200 run over the full one) stops; pull
