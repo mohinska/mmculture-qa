@@ -1,6 +1,6 @@
 """Run outputs and LoRA adapters on the Hugging Face Hub, in public repos of your HF account.
 
-- Runs repo (a dataset repo per task, ids in HF_RUNS_REPO_TASK1 / _TASK2, e.g. `ohinska/mmcqa-runs`): `preds/`
+- Runs repo (a dataset repo per task, ids in HF_RUNS_REPO_TASK1 / _TASK2, e.g. `mohinska/mmcqa-runs`): `preds/`
   (with the `.meta.json` and `.scores.jsonl` files next to each preds file), `asr/` and `index/`, at the same paths
   as under MMCQA_OUT. Every upload is a commit, so the older versions of a file stay in the repo history.
 - One model repo per LoRA adapter: `<owner>/mmcqa-<name>`, same owner as the Task 2 runs repo (the naming of

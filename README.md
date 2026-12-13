@@ -171,9 +171,17 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
-to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with the `fewshot_length_v1` prompt; the Task 1
-cascade uses the same model with `gold_style_v1`.
+to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with a LoRA adapter (`lora_r16_n10000`, `gold_style_v1`); the
+variants with retrieval and MBR are in the table. The Task 1 cascade uses the same base model with `gold_style_v1`.
 Every run: [`results/experiments.md`](results/experiments.md).
+
+Weights and runs are public on the Hugging Face Hub (`docs/hub.md`): the adapters
+[`mohinska/mmcqa-lora_r16_n10000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n10000) and
+[`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000), the Task 2 runs
+[`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
+[24 LoRA](notebooks/24_lora_train.ipynb), [25 retrieval](notebooks/25_rag.ipynb),
+[26 LoRA with retrieval](notebooks/26_lora_rag_train.ipynb), [27 MBR](notebooks/27_mbr.ipynb),
+[22 devtest submission](notebooks/22_devtest_submission.ipynb).
 
 ### Task 2 results on `dev`
 
@@ -183,7 +191,11 @@ Every run: [`results/experiments.md`](results/experiments.md).
 | Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7914 | 16.63 | 0.323 |
 | Qwen3-VL-4B-Instruct | length_v1 | 0.7995 | 17.62 | 0.348 |
 | Qwen3-VL-4B-Instruct | fewshot_v1 | 0.8117 | 20.01 | 0.364 |
-| Qwen3-VL-4B-Instruct | fewshot_length_v1 | **0.8245** | 23.17 | 0.402 |
+| Qwen3-VL-4B-Instruct | fewshot_length_v1 | 0.8245 | 23.17 | 0.402 |
+| Qwen3-VL-4B-Instruct + LoRA (4,000 rows) | gold_style_v1 | 0.8571 | 32.05 | 0.503 |
+| Qwen3-VL-4B-Instruct + LoRA (10,000 rows) | gold_style_v1 | 0.8573 | 32.05 | 0.504 |
+| Qwen3-VL-4B-Instruct + LoRA trained with retrieval (4,000 rows) | rag_v1 | 0.8611 | 33.24 | 0.516 |
+| Qwen3-VL-4B-Instruct + LoRA (10,000 rows), MBR over 9 candidates | gold_style_v1 | **0.8622** | 32.11 | 0.514 |
 | Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 |
 | Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 |
 | Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 |
@@ -542,9 +554,10 @@ make reproduce
 - **Scoring:** the organizers' scorer is vendored unchanged in `utils/official_scorer/`; the BERTScore model
   (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
   in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
-- **Environments:** generation on Kaggle (Linux, 2x T4); ASR, scoring and analysis on macOS (Apple Silicon).
-  Python version: _(to fill in)_.
-- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle T4 x2: 15 min (4.5 s per item); _(to fill in: Whisper turbo on dev on a Mac)_.
+- **Environments:** generation and training on Kaggle (Linux, 2x T4) and Colab (T4); scoring, analysis and the viewer on
+  macOS (Apple Silicon). Python 3.12 locally and in CI, 3.13 on Kaggle and Colab.
+- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle T4 x2: 15 min (4.5 s per item). LoRA training on 4,000 rows: 0.77 h on Colab. MBR over 9 candidates
+  for 200 items: 53 min on a T4. Scoring 200 answers with the official scorer: seconds on a Mac CPU.
 - **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
   train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
   `results/<task>/*.json`.
@@ -575,13 +588,14 @@ make test
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
-| Claude (Claude Code) | coding assistant for code in `src/mmcqa/` and `scripts/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
+| Claude (Claude Code) | coding assistant for code in `src/mmcqa/`, `scripts/`, `notebooks/` and `app/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
 | Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
-| _(add other tools, e.g. ChatGPT, Copilot)_ | | |
 
-**What we didn't delegate:** _(to fill in: e.g. the choice of models and prompts, reading the error analysis, picking
-the selected configuration from the dev numbers)_. The authors ran all experiments and are responsible for the
-results and the submission.
+**What we didn't delegate:** the choice of models, prompts and fine-tuning settings, and the selected configuration (from
+the dev numbers); which experiments to run and when to stop; reading the error analysis and deciding what follows from it
+(for example, dropping Wikipedia entity retrieval once the analysis showed that the loss is in the wording and the
+specificity of answers, not in recognising the place); the submissions to EvalAI; and what the report says. Claude wrote and refactored code and drafted text; we read, ran and
+corrected it. The authors ran all experiments and are responsible for the results and the submission.
 
 ## Contribution statement
 

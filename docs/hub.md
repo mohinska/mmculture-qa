@@ -7,8 +7,8 @@ answers and adapter weights, no dataset content, and the adapter is CC BY-NC lik
 
 | What | Where on the Hub | Local / Kaggle path |
 |---|---|---|
-| preds + `.meta.json` + `.scores.jsonl`, ASR transcripts, image index | dataset repo `ohinska/mmcqa-runs` | `preds/`, `asr/`, `index/` under `MMCQA_OUT` |
-| one LoRA adapter (with `train_meta.json` and `train_log.json`, the loss every 5 steps) | model repo `ohinska/mmcqa-<name>` | `models/<name>/` (without `checkpoints/`) |
+| preds + `.meta.json` + `.scores.jsonl`, ASR transcripts, image index | dataset repo `mohinska/mmcqa-runs` | `preds/`, `asr/`, `index/` under `MMCQA_OUT` |
+| one LoRA adapter (with `train_meta.json` and `train_log.json`, the loss every 5 steps) | model repo `mohinska/mmcqa-<name>` | `models/<name>/` (without `checkpoints/`) |
 
 Every upload is a commit, so the older versions of each file stay in the repo history (Files and versions > History).
 Each of us keeps their own runs repo (Task 2: `mohinska/...`, Task 1: the teammate's account). New repos are created
