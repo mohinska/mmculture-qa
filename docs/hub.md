@@ -36,7 +36,7 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
 
 ## Usual loop
 
-1. Kaggle or Colab notebook (`notebooks/22`, `24`-`26`): pulls the adapter and earlier outputs it needs, runs, pushes
+1. Kaggle or Colab notebook (`notebooks/22`, `24`-`27`): pulls the adapter and earlier outputs it needs, runs, pushes
    its preds (and adapter) at the end. Secrets: `HF_TOKEN` (write) and `HF_RUNS_REPO`.
 2. Locally: `python scripts/hub_sync.py pull`, `make reproduce PREDS=preds/<file>.jsonl` (writes the scores and
    `results/`), then `python scripts/hub_sync.py push preds/<file>.jsonl` to add the scores; commit `results/`.

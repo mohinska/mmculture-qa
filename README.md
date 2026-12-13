@@ -327,7 +327,8 @@ mmculture-qa/
 │   ├── 23_fewshot_length.ipynb  # few-shot and answer-length prompts
 │   ├── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
 │   ├── 25_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
-│   └── 26_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
+│   ├── 26_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
+│   └── 27_mbr.ipynb          #   MBR: best of several sampled answers, LoRA, dev
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
