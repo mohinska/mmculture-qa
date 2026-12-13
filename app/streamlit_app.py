@@ -2,8 +2,8 @@
 
 - Browse runs: one dev example at a time, with the answers and BERTScore F1 of several runs. For error analysis and
   the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
-  there. With the runs repo of the task set, a sidebar button pulls new runs from the Hugging Face Hub (docs/hub.md).
-  A sidebar list names what this machine lacks (data, runs, scores, adapter, base model), one button downloads it all.
+  there. A sidebar list names what this machine lacks (data, runs on the Hugging Face Hub, scores, adapters, base
+  model; docs/hub.md), and one button downloads all of it that can be downloaded.
   Task 1 adds the spoken question (audio player) and, for a cascade run, the transcript and its WER.
 - Chat: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
@@ -22,7 +22,6 @@ import pandas as pd
 import streamlit as st
 from PIL import Image
 
-from mmcqa.common import hub
 from mmcqa.common.data import load_split, split_path
 from mmcqa.common.metrics import f1_one, wer_one
 from mmcqa.t1_speech import speech
@@ -43,6 +42,7 @@ DEFAULT_RUNS = {  # Task 2: zero-shot baseline, best prompt, LoRA; Task 1: the f
     ),
     1: (),
 }
+CHAT_ASR = [speech.DEFAULT_ASR, "whisper-small.en"]  # the model of the cascade runs and a fast one for a CPU
 FILTER_FIELDS = ("country", "category", "subcategory")
 ORDER_DATASET = "dataset order"
 ORDER_GAP = "F1 gap between two runs"
@@ -69,50 +69,56 @@ def example_audio() -> dict[str, str]:
     return speech_viewer.audio_paths(SPLIT)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)  # a run uploaded from Colab shows up within a minute
 def hub_preds(task: int) -> list[str] | None:
     return missing.hub_preds(task)
 
 
+@st.cache_data(ttl=60, show_spinner=False)
+def hub_adapters() -> list[str] | None:
+    return missing.hub_adapters()
+
+
+DOWNLOADABLE = {"Data", "Runs", "Models"}  # what the button can fetch; Settings and Scores need a local action
+
+
 def missing_panel(task: int) -> None:
     """Sidebar list of what this machine lacks, by category, and one button that downloads all of it."""
-    found = missing.find(task, hub_preds(task))
+    found = missing.find(task, hub_preds(task), hub_adapters())
     if not found:
         return
     box = st.sidebar.expander(f"Missing on this machine ({sum(map(len, found.values()))})", expanded=True)
     for category, items in found.items():
         box.markdown(f"**{category}**" + "".join(f"\n- {item}" for item in items))
     if "Scores" in found:
-        box.caption("Scores: the Hub copy comes with the button; otherwise `make reproduce` writes them.")
+        box.caption("Scores the Hub does not have: `make reproduce` writes them, the button cannot.")
     for error in st.session_state.pop("fetch_errors", []):
         box.error(error)
+    if not DOWNLOADABLE.intersection(found):
+        return
     if box.button("Download everything", type="primary", width="stretch"):
         with st.spinner("Downloading: the data and the base model can take several minutes"):
-            st.session_state.fetch_errors = missing.fetch(task, found)
-        for cached in (hub_preds, load_table, dev_rows):
+            st.session_state.fetch_errors = missing.fetch(task, found, hub_adapters())
+        for cached in (hub_preds, hub_adapters, load_table, dev_rows):
             cached.clear()
         st.rerun()
 
 
-def pull_button(task: int) -> None:
-    """Sidebar button that downloads the dev preds and scores from the runs repo of the task, if it is set."""
-    try:
-        repo = hub.runs_repo(task)
-    except RuntimeError:
-        return
-    if st.sidebar.button("Pull new runs from the Hub", width="stretch"):
-        with st.spinner(f"Downloading preds from {repo}"):
-            hub.pull([missing.PREDS_PATTERNS[task]], tasks=(task,))
-        load_table.clear()
-        hub_preds.clear()
+SYSTEMS = {"All": "", "Cascade (Whisper + VLM)": "cascade_", "End-to-end (Qwen2.5-Omni)": "e2e_"}  # Task 1 run prefixes
 
 
 def pick_runs(task: int) -> list[str]:
     runs = VIEWERS[task].list_runs(SPLIT)
+    if task == 1:  # the two kinds of system have different columns (transcript and WER only for the cascade)
+        prefix = SYSTEMS[st.sidebar.radio("System", list(SYSTEMS))]
+        runs = {name: path for name, path in runs.items() if name.startswith(prefix)}
     scored = [name for name, path in runs.items() if scores_path(path).exists()]
     unscored = [name for name in runs if name not in scored]
     if not scored:
-        st.error(f"No scored {SPLIT} preds in preds/. Score them first: `make reproduce`")
+        st.error(
+            f"No scored {SPLIT} runs of this system in preds/. Download them (the panel in the sidebar lists "
+            "what the Hub has) or score your own: `make reproduce`"
+        )
         st.stop()
     chosen = st.sidebar.multiselect(
         "Runs", scored, default=[name for name in DEFAULT_RUNS[task] if name in scored] or scored[:2]
@@ -265,7 +271,6 @@ def browse_page(task: int) -> None:
     page_title("Viewer", task)
     image_frame()
     require_dev_data()
-    pull_button(task)
     runs = pick_runs(task)
     table = load_table(task, tuple(runs))
     st.sidebar.caption(f"{len(table)} {SPLIT} examples answered by every chosen run")
@@ -305,24 +310,7 @@ def dev_rows() -> list[dict]:
     return load_split("qa", SPLIT)
 
 
-def pull_adapter_form() -> None:
-    """Sidebar field that downloads <owner>/mmcqa-<name> into models/<name>/, if the Task 2 runs repo is set."""
-    try:
-        hub.runs_repo(2)
-    except RuntimeError:
-        return
-    with st.sidebar.form("pull_adapter", border=False):
-        name = st.text_input("Download an adapter from the Hub", placeholder="lora_r16_n4000").strip()
-        if st.form_submit_button("Download", width="stretch") and name:
-            try:
-                with st.spinner(f"Downloading {hub.adapter_repo(name)}"):
-                    hub.pull_adapter(name)
-            except (ValueError, OSError) as err:  # bad name, missing repo, no access (HTTP errors are OSErrors)
-                st.error(f"Could not download adapter {name}: {err}")
-
-
 def pick_adapter() -> str | None:
-    pull_adapter_form()
     names = chat.local_adapters()
     choice = st.sidebar.selectbox("Model", [NO_ADAPTER, *names], index=1 if names else 0)
     if not names:
@@ -467,8 +455,7 @@ def transcribe_audio(audio: bytes, suffix: str, asr_model: str) -> str:
 
 
 def pick_asr() -> str:
-    names = list(speech.ASR_MODELS)
-    asr_model = st.sidebar.selectbox("Speech recognition", names, index=names.index(speech.DEFAULT_ASR))
+    asr_model = st.sidebar.selectbox("Speech recognition", CHAT_ASR, index=CHAT_ASR.index(speech.DEFAULT_ASR))
     backend = speech.default_backend()
     st.sidebar.caption(f"Whisper, {backend} backend. On a CPU use whisper-small.en: the large ones are slow.")
     return asr_model

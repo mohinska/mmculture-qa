@@ -40,7 +40,7 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
    its preds (and adapter) at the end. Secrets: `HF_TOKEN` (write) and `HF_RUNS_REPO`.
 2. Locally: `python scripts/hub_sync.py pull`, `make reproduce PREDS=preds/<file>.jsonl` (writes the scores and
    `results/`), then `python scripts/hub_sync.py push preds/<file>.jsonl` to add the scores; commit `results/`.
-3. `make viewer`, or "Pull new runs from the Hub" in its sidebar.
+3. `make viewer`, or the "Missing on this machine" panel in its sidebar (one button downloads what is missing).
 
 ## Setup (once per person)
 
