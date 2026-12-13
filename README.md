@@ -187,7 +187,8 @@ Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 
 | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---|---:|---:|---:|
-| Qwen3-VL-4B-Instruct | gold_style_v1 | **0.7947** | 16.10 | 0.330 |
+| Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7947 | 16.10 | 0.330 |
+| Qwen3-VL-4B-Instruct + LoRA (rank 16) | gold_style_v1 | **0.8571** | 32.05 | 0.513 |
 
 ### Task 1 results on `dev`
 
@@ -577,10 +578,10 @@ results and the submission.
 
 | Member | Contribution | Responsible for |
 |---|---|---|
-| Maryna Ohinska | 50% _(to confirm)_ | Task 2: `mmcqa/t2_text/`, VLM baselines and prompts, `mmcqa/common/` data loading, metrics, official scorer wrapper, submission, EDA, README |
-| Yaryna Pechenenko | 50% _(to confirm)_ | Task 1: `mmcqa/t1_speech/`, ASR comparison, cascade and end-to-end runs, speech vs text analysis |
+| Maryna Ohinska | 50% | Task 2: `mmcqa/t2_text/`, VLM baselines and prompts, `mmcqa/common/` data loading, metrics, official scorer wrapper, submission, EDA, README |
+| Yaryna Pechenenko | 50% | Task 1: `mmcqa/t1_speech/`, ASR comparison, cascade and end-to-end runs, speech vs text analysis |
 
-Both members agree with the above distribution. _(to confirm)_
+Both members agree with the above distribution.
 
 ## License and citation
 
