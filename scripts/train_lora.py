@@ -2,6 +2,7 @@
 
 Smoke test:  python scripts/train_lora.py --name lora_smoke --n 32 --max-steps 4
 Full run:    python scripts/train_lora.py --name lora_r16 --n 0
+Continue an adapter on chosen answers (rejection sampling): --init-adapter <name> --targets <targets.jsonl>
 Writes the adapter and its processor to models/<name>/ (MMCQA_OUT/models on Kaggle), settings to
 models/<name>.meta.json. Resumable: the same command continues from the last checkpoint in models/<name>/checkpoints/.
 Then answer dev with it: python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter lora_r16 --n 200
@@ -16,10 +17,18 @@ import torch
 from transformers import Trainer, TrainingArguments, set_seed
 from transformers.trainer_utils import get_last_checkpoint
 
-from mmcqa.common.data import adapter_path, load_split, meta_path, require_media, save_run_meta
+from mmcqa.common.data import adapter_path, load_jsonl, load_split, meta_path, require_media, save_run_meta
 from mmcqa.t2_text import rag
-from mmcqa.t2_text.lora import MAX_IMAGE_TOKENS, TRAIN_PROMPTS, AnswerCollator, add_lora, limit_image_tokens
+from mmcqa.t2_text.lora import (
+    MAX_IMAGE_TOKENS,
+    TRAIN_PROMPTS,
+    AnswerCollator,
+    add_lora,
+    limit_image_tokens,
+    load_adapter_trainable,
+)
 from mmcqa.t2_text.prompts import uses_retrieval
+from mmcqa.t2_text.selftrain import replace_answers
 from mmcqa.t2_text.vlm import DTYPES, load_vlm
 
 ap = argparse.ArgumentParser()
@@ -29,6 +38,12 @@ ap.add_argument("--n", type=int, default=200, help="train subset size (seed --se
 ap.add_argument("--prompt-id", default="gold_style_v1", choices=TRAIN_PROMPTS, help="use the same id in run_vlm.py")
 ap.add_argument("--dtype", default="float16", choices=DTYPES, help="T4 has no bfloat16: keep float16 on Kaggle")
 ap.add_argument("--max-image-tokens", type=int, default=MAX_IMAGE_TOKENS, help="image size cap, saved with the adapter")
+ap.add_argument(
+    "--init-adapter", help="continue training this adapter of models/ instead of a new LoRA (rank etc. come from it)"
+)
+ap.add_argument(
+    "--targets", help="jsonl of {id, answer}: train only on these rows, with these answers (rejection sampling)"
+)
 ap.add_argument("--rank", type=int, default=16)
 ap.add_argument("--alpha", type=int, default=32)
 ap.add_argument("--dropout", type=float, default=0.05)
@@ -44,6 +59,8 @@ args = ap.parse_args()
 
 out = adapter_path(args.name)
 rows = load_split("qa", "train", n=args.n or None, seed=args.seed)
+if args.targets:
+    rows = replace_answers(load_split("qa", "train"), load_jsonl(args.targets))
 require_media(rows)
 settings = {k: v for k, v in vars(args).items() if k != "push_to_hub"}
 settings |= {"task": "t2_text", "split": "train", "n_rows": len(rows), "loss": "answer tokens only"}
@@ -56,7 +73,10 @@ print(f"{len(rows)} train rows -> {out}")
 set_seed(args.seed)
 processor, model = load_vlm(args.model, args.dtype)
 limit_image_tokens(processor, args.max_image_tokens)
-model = add_lora(model, args.rank, args.alpha, args.dropout)
+if args.init_adapter:
+    model = load_adapter_trainable(model, str(adapter_path(args.init_adapter)))
+else:
+    model = add_lora(model, args.rank, args.alpha, args.dropout)
 model.print_trainable_parameters()
 
 checkpoints = out / "checkpoints"

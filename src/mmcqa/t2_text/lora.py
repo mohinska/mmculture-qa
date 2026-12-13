@@ -39,6 +39,15 @@ def add_lora(model, rank: int, alpha: int, dropout: float):
     return model
 
 
+def load_adapter_trainable(model, adapter_dir: str):
+    """PeftModel that continues training the LoRA weights saved in adapter_dir (rejection sampling, GRPO)."""
+    from peft import PeftModel
+
+    model = PeftModel.from_pretrained(model, adapter_dir, is_trainable=True)
+    model.config.use_cache = False  # no KV cache while training with gradient checkpointing
+    return model
+
+
 def answer_suffix(prompt_text: str, full_text: str, answer: str) -> str:
     """Chat text after the generation prompt: the answer plus end-of-turn tokens. Raises if the template differs."""
     if not full_text.startswith(prompt_text):

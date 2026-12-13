@@ -30,7 +30,7 @@ On a machine that lacks something, the sidebar has a **Missing on this machine**
 `.env`, dev data, runs, scores, the default adapter and the base model) and one **Download everything** button that
 fetches it from Hugging Face (needs `HF_TOKEN` and the runs repo of the task in `.env`; docs/hub.md).
 
-![The Chat page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
+_(to fill in: a GIF of the viewer, Browse runs and Chat, recorded at the end when the app is final: `results/demo/demo.gif`)_
 
 ## Team
 
@@ -171,12 +171,12 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
-to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with a LoRA adapter (`lora_r16_n10000`, `gold_style_v1`); the
+to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with a LoRA adapter (`lora_r16_n4000`, `gold_style_v1`); the
 variants with retrieval and MBR are in the table. The Task 1 cascade uses the same base model with `gold_style_v1`.
 Every run: [`results/experiments.md`](results/experiments.md).
 
 Weights and runs are public on the Hugging Face Hub (`docs/hub.md`): the adapters
-[`mohinska/mmcqa-lora_r16_n10000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n10000) and
+[`mohinska/mmcqa-lora_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n4000) and
 [`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000), the Task 2 runs
 [`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
 [24 LoRA](notebooks/24_lora_train.ipynb), [25 retrieval](notebooks/25_rag.ipynb),
@@ -209,7 +209,8 @@ Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---|---:|---:|---:|
 | Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7947 | 16.10 | 0.330 |
-| Qwen3-VL-4B-Instruct + LoRA (rank 16) | gold_style_v1 | **0.8571** | 32.05 | 0.513 |
+| Qwen3-VL-4B-Instruct + LoRA (rank 16) | gold_style_v1 | 0.8571 | 32.05 | 0.513 |
+| Qwen3-VL-4B-Instruct + LoRA trained with retrieval (rank 16) | rag_v1 | **0.8594** | 32.26 | 0.517 |
 
 ### Task 1 results on `dev`
 
@@ -323,6 +324,9 @@ mmculture-qa/
 │   │   ├── rag.py            #     nearest train rows by image (SigLIP 2) + question: rag_* prompts
 │   │   ├── knowledge.py      #     Wikipedia summaries of entities closest to the image: rag_wiki_v1
 │   │   ├── lora.py           #     LoRA setup and the answer-only-loss collator for train_lora.py
+│   │   ├── selftrain.py      #     rows, targets and advantages for rejection sampling and GRPO
+│   │   ├── grpo.py           #     GRPO: sample a group of answers, log-probability of one
+│   │   ├── missing.py        #     what the viewer lacks on this machine, one download for all of it
 │   │   ├── viewer.py         #     gold + answers + per-example F1 of several runs, for app/
 │   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
 │   └── t1_speech/            #   Task 1, Spoken VQA
@@ -332,6 +336,8 @@ mmculture-qa/
 │   ├── hub_sync.py           #   push/pull run outputs and adapters to/from our public HF repos
 │   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
 │   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
+│   ├── run_rejection_sampling.py  # Task 2: best-of-k own answers per unseen train question → targets
+│   ├── train_grpo.py         #   Task 2: GRPO with BERTScore F1 as the reward → models/<name>/
 │   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
 │   ├── build_wiki_kb.py      #   Task 2: Wikipedia knowledge base for rag_wiki_v1 → index/ (Kaggle)
 │   ├── run_asr.py            #   Task 1: Whisper → asr/
@@ -350,7 +356,9 @@ mmculture-qa/
 │   ├── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
 │   ├── 25_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
 │   ├── 26_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
-│   └── 27_mbr.ipynb          #   MBR: best of several sampled answers, LoRA, dev
+│   ├── 27_mbr.ipynb          #   MBR: best of several sampled answers, LoRA, dev
+│   ├── 28_rejection_sampling.ipynb  # train the retrieval LoRA on its own best answers
+│   └── 29_grpo.ipynb         #   GRPO on the retrieval LoRA, reward = BERTScore F1
 ├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
 ├── tests/                    # pytest: data loading, WER, submission format, no copied code
 ├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
@@ -460,7 +468,7 @@ python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id gold_sty
 **Task 2, LoRA** (`notebooks/24_lora_train.ipynb`). Train the adapter:
 
 ```bash
-python scripts/train_lora.py --name <name> --n 0
+python scripts/train_lora.py --name <name> --n 4000
 ```
 
 Then answer with it:
@@ -592,7 +600,7 @@ make test
 | Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
 
 **What we didn't delegate:** the choice of models, prompts and fine-tuning settings, and the selected configuration (from
-the dev numbers); which experiments to run and when to stop; reading the error analysis and deciding what follows from it
+the dev numbers); which experiments to run and when to stop; conduting error analysis and deciding what follows from it
 (for example, dropping Wikipedia entity retrieval once the analysis showed that the loss is in the wording and the
 specificity of answers, not in recognising the place); the submissions to EvalAI; and what the report says. Claude wrote and refactored code and drafted text; we read, ran and
 corrected it. The authors ran all experiments and are responsible for the results and the submission.

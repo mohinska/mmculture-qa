@@ -27,7 +27,7 @@ from mmcqa.t2_text.viewer import NOT_RUNS
 
 SPLIT = "dev"  # the only split with gold answers
 PREDS_PATTERNS = {1: f"preds/t1_speech_*_{SPLIT}_*", 2: f"preds/t2_text_{SPLIT}_*"}  # in the runs repo, under OUT
-DEFAULT_ADAPTER = "lora_r16_n10000"  # the adapter of the default run of the viewer, the first choice in Chat
+DEFAULT_ADAPTER = "lora_r16_n4000"  # the adapter of the default run of the viewer, the first choice in Chat
 DATA_TASK = {1: "sqa", 2: "qa"}  # download_data.py --task; sqa also fetches the qa questions
 DATA_KINDS = {1: ("qa", "sqa"), 2: ("qa",)}
 

@@ -161,14 +161,19 @@ def sample_answers(
     )
 
 
+def prompt_inputs(processor, model, image, prompt: str):
+    """Model inputs (token ids, image tensors) of one user turn plus the generation prompt, on the model's device."""
+    messages = chat_messages(image, prompt)
+    return processor.apply_chat_template(
+        messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
+    ).to(model.device)
+
+
 def generate_answers(processor, model, image, prompt: str, max_new_tokens: int, **generation) -> list[str]:
     """The decoded answers of one generate() call; `generation` goes to generate() (do_sample, num_return_sequences)."""
     import torch
 
-    messages = chat_messages(image, prompt)
-    inputs = processor.apply_chat_template(
-        messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt"
-    ).to(model.device)
+    inputs = prompt_inputs(processor, model, image, prompt)
     with torch.inference_mode():
         gen = model.generate(**inputs, max_new_tokens=max_new_tokens, **generation)
     answers = processor.batch_decode(gen[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
