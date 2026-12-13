@@ -1,6 +1,8 @@
 """Upload or download run outputs and LoRA adapters: your public Hugging Face repos (src/mmcqa/common/hub.py).
 
-Needs HF_RUNS_REPO (e.g. ohinska/mmcqa-runs) and HF_TOKEN in .env, or as Kaggle / Colab secrets.
+Needs HF_TOKEN and the runs repos in .env, or as Kaggle / Colab secrets: HF_RUNS_REPO_TASK1 and HF_RUNS_REPO_TASK2
+(e.g. <HF user>/mmcqa-runs; HF_RUNS_REPO alone works for both). `push` sends each file to the repo of its task
+(t1_* preds and asr/ to Task 1, t2_* preds and index/ to Task 2), `pull` reads from both.
 
     python scripts/hub_sync.py push preds/t2_text_dev_en_X_Y.jsonl   # the preds file + its .meta.json, .scores.jsonl
     python scripts/hub_sync.py push preds asr                        # every file in these folders
@@ -34,7 +36,7 @@ if args.command == "push":
     print(hub.push([OUT / p for p in args.paths], args.message, args.force))
 elif args.command == "pull":
     hub.pull(args.patterns)
-    print(f"{', '.join(args.patterns)} from {hub.runs_repo()} -> {OUT}")
+    print(f"{', '.join(args.patterns)} from {', '.join(hub.pull_repos())} -> {OUT}")
 elif args.command == "push-adapter":
     print(hub.push_adapter(args.name))
 else:

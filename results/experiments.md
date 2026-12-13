@@ -31,7 +31,8 @@ the answer tokens only (`notebooks/24_lora_train.ipynb`).
 
 | Run | n | BERTScore F1 | BLEU | ROUGE-L | Note |
 |---|---:|---:|---:|---:|---|
-| Qwen3-VL-4B-Instruct, `gold_style_v1` | 1000 | **0.7947** | 16.10 | 0.330 | first submission; dev 0.7914 (n=200) holds on devtest |
+| Qwen3-VL-4B-Instruct, `gold_style_v1` | 1000 | 0.7947 | 16.10 | 0.330 | first submission; dev 0.7914 (n=200) holds on devtest |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 1000 | **0.8571** | 32.05 | 0.513 | team logic-circus (v2), rank 25 on 2026-12-13; dev 0.8571 (n=200) holds on devtest; the top is 0.8839 |
 
 Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2_text/` by hand.
 

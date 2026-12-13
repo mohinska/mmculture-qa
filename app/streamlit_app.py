@@ -1,12 +1,14 @@
-"""Task 2 predictions viewer, two pages.
+"""MMCultureQA viewer: two pages in the top menu, a Task 1 / Task 2 switch at the top of the sidebar.
 
 - Browse runs: one dev example at a time, with the answers and BERTScore F1 of several runs. For error analysis and
   the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
-  there. With HF_RUNS_REPO set, a sidebar button pulls new runs from the runs repo on the Hugging Face Hub
-  (docs/hub.md).
+  there. With the runs repo of the task set, a sidebar button pulls new runs from the Hugging Face Hub (docs/hub.md).
+  Task 1 adds the spoken question (audio player) and, for a cascade run, the transcript and its WER.
 - Chat: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
-  Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick.
+  Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick. In Task 1 the question is spoken
+  (a dev example's audio, an uploaded file or the microphone): Whisper transcribes it, then the same VLM answers
+  (the cascade; the end-to-end model is not in the chat).
 
     make viewer        # same as: streamlit run app/streamlit_app.py
 """
@@ -15,6 +17,7 @@ import os
 import random
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pandas as pd
@@ -23,18 +26,26 @@ from PIL import Image
 
 from mmcqa.common import hub
 from mmcqa.common.data import REPO, load_split, split_path
-from mmcqa.common.metrics import f1_one
+from mmcqa.common.metrics import f1_one, wer_one
+from mmcqa.t1_speech import speech
+from mmcqa.t1_speech import viewer as speech_viewer
 from mmcqa.t2_text import chat
+from mmcqa.t2_text import viewer as text_viewer
 from mmcqa.t2_text.prompts import build_prompt
-from mmcqa.t2_text.viewer import answer_col, build_table, f1_col, list_runs, scores_path
+from mmcqa.t2_text.viewer import answer_col, f1_col, scores_path
 from mmcqa.t2_text.vlm import MAX_NEW_TOKENS, answer_image
 
 SPLIT = "dev"  # the only split with gold answers
-DEFAULT_RUNS = (  # zero-shot baseline, best prompt, LoRA
-    "Qwen3-VL-4B-Instruct_gold_style_v1",
-    "Qwen3-VL-4B-Instruct_fewshot_length_v1",
-    "Qwen3-VL-4B-Instruct-lora_r16_n4000_gold_style_v1",
-)
+VIEWERS = {1: speech_viewer, 2: text_viewer}  # task -> module with list_runs() and build_table()
+DEFAULT_RUNS = {  # Task 2: zero-shot baseline, best prompt, LoRA; Task 1: the first scored runs
+    2: (
+        "Qwen3-VL-4B-Instruct_gold_style_v1",
+        "Qwen3-VL-4B-Instruct_fewshot_length_v1",
+        "Qwen3-VL-4B-Instruct-lora_r16_n4000_gold_style_v1",
+    ),
+    1: (),
+}
+PREDS_PATTERNS = {1: f"preds/t1_speech_*_{SPLIT}_*", 2: f"preds/t2_text_{SPLIT}_*"}
 FILTER_FIELDS = ("country", "category", "subcategory")
 ORDER_DATASET = "dataset order"
 ORDER_GAP = "F1 gap between two runs"
@@ -63,30 +74,37 @@ def require_dev_data() -> None:
 
 
 @st.cache_data
-def load_table(run_names: tuple[str, ...]) -> pd.DataFrame:
-    runs = list_runs(SPLIT)
-    return build_table(SPLIT, {name: runs[name] for name in run_names})
+def load_table(task: int, run_names: tuple[str, ...]) -> pd.DataFrame:
+    runs = VIEWERS[task].list_runs(SPLIT)
+    return VIEWERS[task].build_table(SPLIT, {name: runs[name] for name in run_names})
 
 
-def pull_button() -> None:
-    """Sidebar button that downloads the dev preds and scores from the runs repo, if HF_RUNS_REPO is set."""
-    if not os.environ.get(hub.RUNS_REPO_ENV):
+@st.cache_data
+def example_audio() -> dict[str, str]:
+    return speech_viewer.audio_paths(SPLIT)
+
+
+def pull_button(task: int) -> None:
+    """Sidebar button that downloads the dev preds and scores from the runs repo of the task, if it is set."""
+    try:
+        repo = hub.runs_repo(task)
+    except RuntimeError:
         return
     if st.sidebar.button("Pull new runs from the Hub", width="stretch"):
-        with st.spinner(f"Downloading preds from {hub.runs_repo()}"):
-            hub.pull([f"preds/t2_text_{SPLIT}_*"])
+        with st.spinner(f"Downloading preds from {repo}"):
+            hub.pull([PREDS_PATTERNS[task]], tasks=(task,))
         load_table.clear()
 
 
-def pick_runs() -> list[str]:
-    runs = list_runs(SPLIT)
+def pick_runs(task: int) -> list[str]:
+    runs = VIEWERS[task].list_runs(SPLIT)
     scored = [name for name, path in runs.items() if scores_path(path).exists()]
     unscored = [name for name in runs if name not in scored]
     if not scored:
         st.error(f"No scored {SPLIT} preds in preds/. Score them first: `make reproduce`")
         st.stop()
     chosen = st.sidebar.multiselect(
-        "Runs", scored, default=[name for name in DEFAULT_RUNS if name in scored] or scored[:1]
+        "Runs", scored, default=[name for name in DEFAULT_RUNS[task] if name in scored] or scored[:2]
     )
     if unscored:
         st.sidebar.caption("Not scored yet (`make reproduce`): " + ", ".join(unscored))
@@ -169,7 +187,7 @@ def image_frame(css: str = "") -> None:
     st.html(INSTALL_FULLSCREEN, unsafe_allow_javascript=True)
 
 
-def show_example(row: pd.Series, runs: list[str], n_rows: int) -> None:
+def show_example(row: pd.Series, runs: list[str], n_rows: int, task: int) -> None:
     image, text = st.columns(IMAGE_COLUMNS)
     if Path(row["image_path"]).is_file():
         image.image(row["image_path"])
@@ -178,6 +196,8 @@ def show_example(row: pd.Series, runs: list[str], n_rows: int) -> None:
     tags = [f"{field}: {row[field]}" for field in FILTER_FIELDS if field in row and pd.notna(row[field])]
     image.caption(" · ".join([f"id {row['id'][:12]}", *tags]))
     example_picker(image, n_rows)
+    if task == 1:
+        show_spoken_question(image, row["id"])
     image.markdown(f"**Question.** {row['question']}")
     image.markdown(f"**Gold answer.** {row['gold']}")
 
@@ -188,7 +208,20 @@ def show_example(row: pd.Series, runs: list[str], n_rows: int) -> None:
         f1 = row[f1_col(run)]
         delta = None if run == base else f"{f1 - row[f1_col(base)]:+.3f}"
         box.metric(run, f"{f1:.3f}", delta)
+        heard = row.get(speech_viewer.transcript_col(run))
+        if pd.notna(heard):  # a cascade run: what the speech recognition heard
+            wer = row[speech_viewer.wer_col(run)]
+            box.caption(f"Heard: {heard}" + (f" (WER {wer:.2f})" if pd.notna(wer) else ""))
         box.write(row[answer_col(run)] or "_(empty answer)_")
+
+
+def show_spoken_question(where, example_id: str) -> None:
+    """Audio player of a Task 1 example under its image, or the command that downloads the audio."""
+    path = example_audio().get(example_id)
+    if path and Path(path).is_file():
+        where.audio(path)
+    else:
+        where.caption(f"Audio not on this machine: `python scripts/download_data.py {SPLIT} --task sqa`")
 
 
 def show_list(table: pd.DataFrame, runs: list[str]) -> None:
@@ -211,25 +244,25 @@ TIGHT_TOP_CSS = """<style>
 </style>"""
 
 
-def page_title(title: str) -> None:
+def page_title(title: str, task: int) -> None:
     with st.container(key="page_tag"):
-        st.badge("Task 2", color="blue")  # a tag: the viewer shows Task 2 runs only
+        st.badge(f"Task {task}", color="blue")
     st.title(title)
 
 
-def browse_page() -> None:
-    page_title("Viewer")
+def browse_page(task: int) -> None:
+    page_title("Viewer", task)
     image_frame()
     require_dev_data()
-    pull_button()
-    runs = pick_runs()
-    table = load_table(tuple(runs))
+    pull_button(task)
+    runs = pick_runs(task)
+    table = load_table(task, tuple(runs))
     st.sidebar.caption(f"{len(table)} {SPLIT} examples answered by every chosen run")
     table = sort_rows(filter_rows(table), runs)
     if table.empty:
         st.info("No example matches the filters.")
         return
-    show_example(current_example(table), runs, len(table))
+    show_example(current_example(table), runs, len(table), task)
     st.divider()
     show_list(table, runs)
 
@@ -244,10 +277,11 @@ CHAT_HEIGHT = 450  # px; the least the chat box gets, it is stretched to the win
 # and the height belong to the layout wrapper around the keyed block, so both get the height.
 CHAT_BOX_CSS = """
 html body [data-testid="stLayoutWrapper"]:has(> .st-key-chat_box) {
-  height: calc(100vh - 390px) !important; min-height: calc(100vh - 390px) !important;
+  height: calc(100vh - OFFSETpx) !important; min-height: calc(100vh - OFFSETpx) !important;
 }
 html body .st-key-chat_box { height: 100% !important; }
 """
+BELOW_CHAT_BOX = {2: 390, 1: 470}  # px above and under the box; Task 1 has the (taller) recorder under it
 
 
 @st.cache_resource(max_entries=1, show_spinner=False)  # one model in memory: another adapter replaces it
@@ -261,8 +295,10 @@ def dev_rows() -> list[dict]:
 
 
 def pull_adapter_form() -> None:
-    """Sidebar field that downloads <owner>/mmcqa-<name> into models/<name>/, if HF_RUNS_REPO is set."""
-    if not os.environ.get(hub.RUNS_REPO_ENV):
+    """Sidebar field that downloads <owner>/mmcqa-<name> into models/<name>/, if the Task 2 runs repo is set."""
+    try:
+        hub.runs_repo(2)
+    except RuntimeError:
         return
     with st.sidebar.form("pull_adapter", border=False):
         name = st.text_input("Download an adapter from the Hub", placeholder="lora_r16_n4000").strip()
@@ -327,8 +363,19 @@ def pick_image() -> dict:
     return {"key": row["id"], "image": image, "id": row["id"], "question": row["question"], "gold": row["answer"]}
 
 
-def ask(question: str, picked: dict, adapter: str | None, prompt_id: str) -> None:
-    """Answers one question and adds the turn to the chat history of the session."""
+def ask(
+    question: str,
+    picked: dict,
+    adapter: str | None,
+    prompt_id: str,
+    task: int,
+    dataset_question: bool,
+    note: str | None = None,
+) -> None:
+    """Answers one question and adds the turn to the chat history of the session.
+
+    dataset_question: the question is the dev example's own (its gold answer is shown and scored).
+    note: a line under the question, e.g. what the speech recognition heard."""
     try:
         prompt = build_prompt(question, prompt_id, picked["id"])
         device = chat.pick_device()
@@ -342,18 +389,22 @@ def ask(question: str, picked: dict, adapter: str | None, prompt_id: str) -> Non
     except (FileNotFoundError, KeyError) as err:  # train split, image index or knowledge base missing
         st.error(f"Prompt {prompt_id} cannot be built here: {err}")
         return
-    gold = picked["gold"] if question == picked["question"] else None  # gold only for the dataset question
+    gold = picked["gold"] if dataset_question else None
     f1 = None
     if gold:
         with st.spinner("Scoring (the first time it loads the BERTScore model)"):
             f1 = f1_one(answer, gold)
-    turn = {"key": picked["key"], "question": question, "answer": answer, "gold": gold, "f1": f1}
+    turn = {"key": picked["key"], "task": task, "question": question, "note": note, "answer": answer}
+    turn |= {"gold": gold, "f1": f1}
     st.session_state.chat.append(turn | {"model": adapter or NO_ADAPTER, "prompt_id": prompt_id})
 
 
-def show_turns(key: str) -> None:
-    for turn in [t for t in st.session_state.chat if t["key"] == key]:
-        st.chat_message("user").write(turn["question"])
+def show_turns(key: str, task: int) -> None:
+    for turn in [t for t in st.session_state.chat if t["key"] == key and t["task"] == task]:
+        with st.chat_message("user"):
+            st.write(turn["question"])
+            if turn["note"]:
+                st.caption(turn["note"])
         with st.chat_message("assistant"):
             st.write(turn["answer"] or "_(empty answer)_")
             st.caption(f"{turn['model']} · prompt {turn['prompt_id']}")
@@ -395,9 +446,56 @@ INSTALL_FULLSCREEN = (
 )
 
 
-def chat_page() -> None:
-    page_title("Chat with model")
-    image_frame(CHAT_BOX_CSS)
+@st.cache_data(show_spinner=False, max_entries=16)
+def transcribe_audio(audio: bytes, suffix: str, asr_model: str) -> str:
+    """The Whisper transcript of an audio clip (the bytes of a file), kept for a repeated clip."""
+    with tempfile.NamedTemporaryFile(suffix=suffix) as clip:
+        clip.write(audio)
+        clip.flush()
+        return speech.transcribe([clip.name], model=asr_model)[0]
+
+
+def pick_asr() -> str:
+    names = list(speech.ASR_MODELS)
+    asr_model = st.sidebar.selectbox("Speech recognition", names, index=names.index(speech.DEFAULT_ASR))
+    backend = speech.default_backend()
+    st.sidebar.caption(f"Whisper, {backend} backend. On a CPU use whisper-small.en: the large ones are slow.")
+    return asr_model
+
+
+def new_audio(key: str, file) -> tuple | None:
+    """(bytes, suffix, from the dataset) of a recorded or uploaded clip, once: the widget keeps it on every rerun."""
+    if file is None or st.session_state.get(f"asked_{key}") == file.file_id:
+        return None
+    st.session_state[f"asked_{key}"] = file.file_id
+    return file.getvalue(), Path(file.name).suffix or ".wav", False
+
+
+def ask_spoken(clip: tuple, picked: dict, adapter: str | None, prompt_id: str, asr_model: str) -> None:
+    """The cascade: Whisper transcribes the clip, the VLM answers the transcript."""
+    audio, suffix, from_dataset = clip
+    try:
+        with st.spinner(f"Transcribing with {asr_model} (the first time it loads the model)"):
+            transcript = transcribe_audio(audio, suffix, asr_model)
+    except ModuleNotFoundError as err:
+        st.error(f"{err}. Speech recognition needs the ASR packages: `pip install -r requirements.txt`.")
+        return
+    except (RuntimeError, ValueError, OSError) as err:  # an audio file that cannot be decoded
+        st.error(f"Could not transcribe the audio: {err}")
+        return
+    if not transcript:
+        st.warning("The speech recognition heard nothing in this clip.")
+        return
+    note = f"Heard by {asr_model}"
+    if from_dataset:  # the text question of the example is the reference
+        note += f", WER {wer_one(transcript, picked['question']):.2f} against its text question"
+    ask(transcript, picked, adapter, prompt_id, task=1, dataset_question=from_dataset, note=note)
+
+
+def chat_page(task: int) -> None:
+    page_title("Chat with model", task)
+    spoken = task == 1
+    image_frame(CHAT_BOX_CSS.replace("OFFSET", str(BELOW_CHAT_BOX[task])))
     st.session_state.setdefault("chat", [])
     adapter = pick_adapter()
     picked = pick_image()
@@ -405,31 +503,59 @@ def chat_page() -> None:
     default = chat.default_prompt(adapter, prompts)
     prompt_id = st.sidebar.selectbox("Prompt", prompts, index=prompts.index(default))
     st.sidebar.caption("Default: the adapter's training prompt. Each question is answered on its own, as in the eval.")
+    if spoken:
+        asr_model = pick_asr()
+        upload = st.sidebar.file_uploader("Audio file with the question", type=["wav", "mp3", "flac", "ogg"])
+        st.sidebar.caption("Cascade: Whisper transcript, then the VLM above. The end-to-end model is not in the chat.")
     if st.sidebar.button("Clear chat", width="stretch"):
         st.session_state.chat = []
 
     image, text = st.columns(IMAGE_COLUMNS)
     with image:  # the whole image, always in view: only the chat scrolls
         st.image(picked["image"], width="stretch")
-    question = None
+    question = clip = None
     if picked["id"] is not None:
         image.markdown(f"**Dataset question.** {picked['question']}")
-        if image.button("Ask the dataset question"):
-            question = picked["question"]
+        if spoken:
+            show_spoken_question(image, picked["id"])
+        dataset_audio = example_audio().get(picked["id"]) if spoken else None
+        if spoken and not dataset_audio:
+            pass  # show_spoken_question said how to get the audio
+        elif image.button("Ask the dataset audio" if spoken else "Ask the dataset question"):
+            if spoken:
+                clip = (Path(dataset_audio).read_bytes(), Path(dataset_audio).suffix, True)
+            else:
+                question = picked["question"]
     chat_box = text.container(height=CHAT_HEIGHT, key="chat_box")
-    typed = text.chat_input("Ask about this image")  # in a column it sits under the chat box, not at the page bottom
-    question = typed or question
+    if spoken:  # in a column it sits under the chat box, not at the page bottom
+        clip = clip or new_audio("mic", text.audio_input("Ask by voice")) or new_audio("upload", upload)
+    else:
+        question = text.chat_input("Ask about this image") or question
     with chat_box:
-        if question:
-            ask(question, picked, adapter, prompt_id)
-        show_turns(picked["key"])
+        if clip:
+            ask_spoken(clip, picked, adapter, prompt_id, asr_model)
+        elif question:
+            ask(question, picked, adapter, prompt_id, task=2, dataset_question=question == picked["question"])
+        show_turns(picked["key"], task)
+
+
+def browse_current_task() -> None:
+    browse_page(st.session_state.task)
+
+
+def chat_current_task() -> None:
+    chat_page(st.session_state.task)
 
 
 def main() -> None:
-    st.set_page_config(page_title="MMCultureQA Task 2 viewer", layout="wide")
+    st.set_page_config(page_title="MMCultureQA viewer", layout="wide")
     st.markdown(TIGHT_TOP_CSS, unsafe_allow_html=True)
     st.sidebar.title("MMCultureQA")
-    pages = [st.Page(browse_page, title="Browse runs", default=True), st.Page(chat_page, title="Chat")]
+    st.sidebar.radio("Task", [1, 2], index=1, format_func=lambda task: f"Task {task}", horizontal=True, key="task")
+    pages = [
+        st.Page(browse_current_task, title="Browse runs", url_path="browse", default=True),
+        st.Page(chat_current_task, title="Chat", url_path="chat"),
+    ]
     st.navigation(pages, position="top").run()
 
 

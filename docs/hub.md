@@ -46,7 +46,9 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
 
 1. Token: https://huggingface.co/settings/tokens > Create new token > Write. Put it into `HF_TOKEN` in `.env`.
    The same account must have accepted the terms of `QCRI/MMCQA-SemEval27` (for `scripts/download_data.py`).
-2. Add `HF_RUNS_REPO=<your HF user>/mmcqa-runs` to `.env` (Task 2: `ohinska/mmcqa-runs`).
+2. Add your task's runs repo to `.env`: `HF_RUNS_REPO_TASK2=<your HF user>/mmcqa-runs` (Task 1: `HF_RUNS_REPO_TASK1=...`).
+   Put both lines in `.env` to pull the teammate's runs too; each file is pushed to the repo of its task
+   (`t1_*` preds and `asr/` to Task 1, `t2_*` preds and `index/` to Task 2).
 3. `pip install -r requirements.txt` keeps `huggingface_hub` below 1.0 (needed by `transformers` 4.57); its CLI is
    `hf repo create` (in 1.x: `hf repos create`). Then create the repo and upload what you have:
 
@@ -57,15 +59,17 @@ first, or add `--force`. A pull replaces a local file that differs from the Hub 
    ```
 
    Adapter repos are created by `push-adapter` (public, same owner as the runs repo).
-4. Kaggle: Add-ons > Secrets: `HF_TOKEN`, `HF_RUNS_REPO`. Colab: the key icon, same two names, notebook access on.
+4. Kaggle: Add-ons > Secrets: `HF_TOKEN`, `HF_RUNS_REPO` (the notebooks use one repo; it is the same as your task's
+   `HF_RUNS_REPO_TASK<n>`). Colab: the key icon, same two names, notebook access on.
 
 ## Task 1 (teammate)
 
-The same steps with your own account: your token, `HF_RUNS_REPO=<your HF user>/mmcqa-runs`, `hf repo create` as in
-setup step 3. After a run: `python scripts/hub_sync.py push preds/t1_speech_cascade_dev_en_<model>_<prompt>.jsonl`
-or `push asr/<split>_en_<model>.jsonl`; on Kaggle add the two secrets and a last cell
-`!python scripts/hub_sync.py push preds asr`.
+The same steps with your own account: your token, `HF_RUNS_REPO_TASK1=<your HF user>/mmcqa-runs`, `hf repo create` as
+in setup step 3. After a run: `python scripts/hub_sync.py push preds/t1_speech_cascade_dev_en_<model>_<prompt>.jsonl`;
+on Kaggle add the two secrets and a last cell `!python scripts/hub_sync.py push preds`.
 
-To get the other person's runs, pull from their repo with
-`HF_RUNS_REPO=<their HF user>/mmcqa-runs python scripts/hub_sync.py pull`. If their repo is private, ask them for the
-file instead. One shared repo would need an HF organization, which we do not use.
+To get the other person's runs, put their repo into your `.env` as well (`HF_RUNS_REPO_TASK2=<Maryna's HF user>/mmcqa-runs`
+for Yaryna, `HF_RUNS_REPO_TASK1=<Yaryna's HF user>/mmcqa-runs` for Maryna): `python scripts/hub_sync.py pull` then
+downloads from both repos. A repo must be public to be pulled by the other person, so push only `preds` there; the ASR
+transcripts repeat the CC BY-NC questions and stay local (or in a second, private repo). One shared repo would need an
+HF organization, which we do not use.

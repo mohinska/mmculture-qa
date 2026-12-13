@@ -11,15 +11,20 @@ Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.
 make viewer
 ```
 
-This opens a Streamlit app (`app/streamlit_app.py`) that shows one dev example at a time: the image, the
-question, the gold answer and the answers of several runs side by side, each with its BERTScore F1. Runs are the
-scored `preds/t2_text_dev_*` files (`make reproduce` first); examples can be filtered, searched and sorted by score or
-by the score gap between two runs, which is how we pick examples for error analysis and the poster.
+This opens a Streamlit app (`app/streamlit_app.py`) with a **Task 2** and a **Task 1** section in the top menu, each
+with two pages. **Browse runs** shows one dev example at a time: the image, the question, the gold answer and the
+answers of several runs side by side, each with its BERTScore F1. Runs are the scored `preds/t2_text_dev_*` files
+(Task 1: `preds/t1_speech_*_dev_*`; `make reproduce` first); examples can be filtered, searched and sorted by score or
+by the score gap between two runs, which is how we pick examples for error analysis and the poster. In Task 1 the
+example also has its spoken question (`python scripts/download_data.py dev --task sqa` for the audio) and a cascade
+run shows what the speech recognition heard, with the WER.
 
-The second page, **Chat**, answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or
-without a LoRA adapter from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using
-the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs
-torch, torchvision and peft from `requirements.txt` (`make setup`).
+**Chat** answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or without a LoRA adapter
+from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using the same prompts as the
+eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs torch, torchvision and peft
+from `requirements.txt` (`make setup`). In Task 1 the question is spoken: the audio of a dev example, an uploaded
+file or the microphone; Whisper transcribes it and the same VLM answers (the cascade; the end-to-end model is not in
+the chat).
 
 ![The Chat page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
 
@@ -391,7 +396,7 @@ Run `source .venv/bin/activate` again in every new terminal (or select `.venv` a
 | `HF_TOKEN` | Hugging Face token ([settings/tokens](https://huggingface.co/settings/tokens)); write access to upload runs |
 | `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
-| `HF_RUNS_REPO` | your runs repo on the Hub, e.g. `ohinska/mmcqa-runs`; empty = no sync ([docs/hub.md](docs/hub.md)). On Kaggle and Colab add it in Secrets |
+| `HF_RUNS_REPO_TASK1`, `HF_RUNS_REPO_TASK2` | the runs repos on the Hub, one per task, e.g. `<HF user>/mmcqa-runs` ([docs/hub.md](docs/hub.md)); `push` sends each file to the repo of its task, `pull` reads from both. Empty = no sync. On Kaggle and Colab add `HF_RUNS_REPO` (one repo for both tasks) in Secrets |
 
 Download data. Everything (train, dev, devtest, both tasks):
 

@@ -1,10 +1,14 @@
 """Run outputs and LoRA adapters on the Hugging Face Hub, in public repos of your HF account.
 
-- Runs repo (a dataset repo, id in HF_RUNS_REPO, e.g. `ohinska/mmcqa-runs`): `preds/` (with the `.meta.json` and
-  `.scores.jsonl` files next to each preds file), `asr/` and `index/`, at the same paths as under MMCQA_OUT. Every
-  upload is a commit, so the older versions of a file stay in the repo history.
-- One model repo per LoRA adapter: `<owner>/mmcqa-<name>`, same owner as the runs repo (the naming of
+- Runs repo (a dataset repo per task, ids in HF_RUNS_REPO_TASK1 / _TASK2, e.g. `ohinska/mmcqa-runs`): `preds/`
+  (with the `.meta.json` and `.scores.jsonl` files next to each preds file), `asr/` and `index/`, at the same paths
+  as under MMCQA_OUT. Every upload is a commit, so the older versions of a file stay in the repo history.
+- One model repo per LoRA adapter: `<owner>/mmcqa-<name>`, same owner as the Task 2 runs repo (the naming of
   models/README.md), the `models/<name>/` folder without `checkpoints/`.
+
+Each task has its own runs repo: HF_RUNS_REPO_TASK1 (Yaryna) and HF_RUNS_REPO_TASK2 (Maryna). `push` sends every file
+to the repo of its task (t1_* preds and asr/ -> task 1, t2_* preds and index/ -> task 2), `pull` reads from both.
+HF_RUNS_REPO alone (the old single repo) still works for both tasks.
 
 Needs HF_TOKEN with write access for uploads (read access is enough to download).
 """
@@ -19,23 +23,51 @@ from huggingface_hub.errors import EntryNotFoundError
 
 from mmcqa.common.data import OUT, adapter_path, load_jsonl, meta_path, scores_path
 
-RUNS_REPO_ENV = "HF_RUNS_REPO"
+RUNS_REPO_ENV = "HF_RUNS_REPO"  # one repo for both tasks; the task variables below take precedence
+TASKS = (1, 2)
 SYNCED_DIRS = ("preds", "asr", "index")  # folders under MMCQA_OUT that live in the runs repo
 DEFAULT_PULL = ("preds/*", "asr/*")  # index/ is large and only needed by retrieval runs: pull it on request
 
 
-def runs_repo() -> str:
-    """The runs dataset repo id, from HF_RUNS_REPO (.env or a Kaggle/Colab secret)."""
-    repo = os.environ.get(RUNS_REPO_ENV, "").strip()
+def task_env(task: int) -> str:
+    return f"HF_RUNS_REPO_TASK{task}"
+
+
+def runs_repo(task: int) -> str:
+    """The runs repo id of a task: HF_RUNS_REPO_TASK<n>, else HF_RUNS_REPO (.env or a Kaggle/Colab secret)."""
+    repo = os.environ.get(task_env(task), "").strip() or os.environ.get(RUNS_REPO_ENV, "").strip()
     if not repo:
-        raise RuntimeError(f"{RUNS_REPO_ENV} is not set: put e.g. {RUNS_REPO_ENV}=<your HF user>/mmcqa-runs into .env")
+        raise RuntimeError(f"{task_env(task)} is not set: put {task_env(task)}=<HF user>/mmcqa-runs into .env")
     return repo
 
 
+def pull_repos(tasks: tuple[int, ...] = TASKS) -> list[str]:
+    """The runs repos of `tasks` that are set, without repeats. Raises if none is set."""
+    repos = {}
+    for task in tasks:
+        try:
+            repos[runs_repo(task)] = None
+        except RuntimeError:
+            continue
+    if not repos:
+        raise RuntimeError(f"no runs repo is set: put {', '.join(map(task_env, tasks))} into .env")
+    return list(repos)
+
+
+def task_of(path_in_repo: str) -> int:
+    """Which task owns a file of the runs repo: t1_* preds and asr/ are Task 1, t2_* preds and index/ are Task 2."""
+    folder, _, name = path_in_repo.partition("/")
+    if name.startswith("t1_") or folder == "asr":
+        return 1
+    if name.startswith("t2_") or folder == "index":
+        return 2
+    raise ValueError(f"{path_in_repo}: cannot tell which task it belongs to (preds files start with t1_ or t2_)")
+
+
 def adapter_repo(name: str) -> str:
-    """`<owner>/mmcqa-<name>`: the model repo of a LoRA adapter, owned by the owner of the runs repo."""
+    """`<owner>/mmcqa-<name>`: the model repo of a LoRA adapter (Task 2), owned by the owner of the Task 2 runs repo."""
     adapter_path(name)  # checks the name
-    return f"{runs_repo().split('/')[0]}/mmcqa-{name}"
+    return f"{runs_repo(2).split('/')[0]}/mmcqa-{name}"
 
 
 def _token() -> str | None:
@@ -106,25 +138,32 @@ def _check_no_lost_rows(api: HfApi, repo: str, files: dict[str, Path]) -> None:
 
 
 def push(paths: list[str | Path], message: str | None = None, force: bool = False) -> str:
-    """Uploads output files (and their meta/scores files) to the runs repo in one commit. Returns the commit url."""
-    repo = runs_repo()
+    """Uploads output files (and their meta/scores files), one commit per task repo. Returns the commit urls."""
     files = {repo_path(p): p for p in expand(paths)}
     if not files:
         raise ValueError("nothing to upload")
     api = HfApi(token=_token())
-    if not force:
-        _check_no_lost_rows(api, repo, files)
-    ops = [CommitOperationAdd(path_in_repo=k, path_or_fileobj=str(v)) for k, v in files.items()]
-    names = sorted({run_name(k) for k in files})
-    info = api.create_commit(repo, ops, repo_type="dataset", commit_message=message or "add " + ", ".join(names)[:200])
-    return info.commit_url
+    urls = []
+    for task in TASKS:
+        mine = {k: v for k, v in files.items() if task_of(k) == task}
+        if not mine:
+            continue
+        repo = runs_repo(task)
+        if not force:
+            _check_no_lost_rows(api, repo, mine)
+        ops = [CommitOperationAdd(path_in_repo=k, path_or_fileobj=str(v)) for k, v in mine.items()]
+        names = sorted({run_name(k) for k in mine})
+        text = message or "add " + ", ".join(names)[:200]
+        urls.append(api.create_commit(repo, ops, repo_type="dataset", commit_message=text).commit_url)
+    return ", ".join(urls)
 
 
-def pull(patterns: list[str] | tuple[str, ...] = DEFAULT_PULL) -> Path:
-    """Downloads the files of the runs repo that match `patterns` (e.g. "preds/t2_text_dev_*") into MMCQA_OUT.
+def pull(patterns: list[str] | tuple[str, ...] = DEFAULT_PULL, tasks: tuple[int, ...] = TASKS) -> Path:
+    """Downloads the files of the runs repos of `tasks` that match `patterns` (e.g. "preds/t2_text_dev_*").
 
     A local file that differs from the Hub copy is replaced by the Hub copy."""
-    snapshot_download(runs_repo(), repo_type="dataset", allow_patterns=list(patterns), local_dir=OUT, token=_token())
+    for repo in pull_repos(tasks):
+        snapshot_download(repo, repo_type="dataset", allow_patterns=list(patterns), local_dir=OUT, token=_token())
     return OUT
 
 
