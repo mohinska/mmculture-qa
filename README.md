@@ -16,12 +16,12 @@ question, the gold answer and the answers of several runs side by side, each wit
 scored `preds/t2_text_dev_*` files (`make reproduce` first); examples can be filtered, searched and sorted by score or
 by the score gap between two runs, which is how we pick examples for error analysis and the poster.
 
-The second page, **Ask a model**, answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or
+The second page, **Chat**, answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or
 without a LoRA adapter from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using
 the same prompts as the eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs
 torch, torchvision and peft from `requirements.txt` (`make setup`).
 
-![The Ask a model page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
+![The Chat page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
 
 ## Team
 

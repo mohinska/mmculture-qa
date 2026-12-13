@@ -4,14 +4,13 @@
   the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
   there. With HF_RUNS_REPO set, a sidebar button pulls new runs from the runs repo on the Hugging Face Hub
   (docs/hub.md).
-- Ask a model: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
+- Chat: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
   Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick.
 
     make viewer        # same as: streamlit run app/streamlit_app.py
 """
 
-import json
 import os
 import random
 import subprocess
@@ -20,7 +19,6 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 from PIL import Image
 
 from mmcqa.common import hub
@@ -137,44 +135,60 @@ def step(delta: int, n_rows: int) -> None:
     st.session_state.position = min(max(st.session_state.position + delta, 1), n_rows)
 
 
-def pick_example(table: pd.DataFrame) -> pd.Series:
-    n_rows = len(table)
-    if "position" not in st.session_state or st.session_state.position > n_rows:
+def current_example(table: pd.DataFrame) -> pd.Series:
+    if "position" not in st.session_state or st.session_state.position > len(table):
         st.session_state.position = 1
-    left, middle, right = st.columns([1, 3, 1], vertical_alignment="bottom")
-    left.button("Previous", on_click=step, args=(-1, n_rows), width="stretch")
-    middle.number_input(f"Example (1-{n_rows}, in the sidebar order)", 1, n_rows, key="position")
-    right.button("Next", on_click=step, args=(1, n_rows), width="stretch")
     return table.iloc[st.session_state.position - 1]
 
 
-def show_summary(table: pd.DataFrame, runs: list[str]) -> None:
-    st.caption(f"Mean BERTScore F1 over the {len(table)} shown examples (official scorer, mmBERT-base)")
-    for column, run in zip(st.columns(len(runs)), runs, strict=True):
-        column.metric(run, f"{table[f1_col(run)].mean():.4f}")
+def example_picker(where, n_rows: int) -> None:
+    """Previous / number / Next in one row across `where`; the buttons and the box are in the same session state."""
+    previous, counter, following = where.columns([1.15, 1.35, 1.0], vertical_alignment="bottom", gap="small")
+    previous.button("Previous", on_click=step, args=(-1, n_rows), width="stretch")
+    counter.number_input(f"Example 1-{n_rows}", 1, n_rows, key="position", help="In the sidebar order")
+    following.button("Next", on_click=step, args=(1, n_rows), width="stretch")
 
 
-def show_example(row: pd.Series, runs: list[str]) -> None:
-    image, text = st.columns([2, 3])
+IMAGE_COLUMNS = [1, 2]  # image column : text column, the same on both pages so the square frame has the same size
+
+# every image sits in a square frame: the whole picture scaled to fit its larger side, the rest is a neutral
+# background, so the layout does not jump when the next example has another shape
+SQUARE_FRAME_CSS = """
+[data-testid="stImage"] img {
+  width: 100%; aspect-ratio: 1 / 1; object-fit: contain; background: rgba(128, 128, 128, 0.12); border-radius: 6px;
+}
+"""
+
+
+def image_frame(css: str = "") -> None:
+    """Square frames for every st.image on the page (plus `css` for the page), a click on an image opens it fullscreen.
+
+    st.image has no click handler, so a small script (st.html with JavaScript) installs one listener in the page, once,
+    that listens for clicks on st.image images; it needs only Streamlit's `stImage` test id."""
+    st.markdown(f"<style>{SQUARE_FRAME_CSS}{css}</style>", unsafe_allow_html=True)
+    st.html(INSTALL_FULLSCREEN, unsafe_allow_javascript=True)
+
+
+def show_example(row: pd.Series, runs: list[str], n_rows: int) -> None:
+    image, text = st.columns(IMAGE_COLUMNS)
     if Path(row["image_path"]).is_file():
         image.image(row["image_path"])
     else:
         image.warning(f"Image not found: {row['image_path']}. Run `python scripts/download_data.py {SPLIT}`")
     tags = [f"{field}: {row[field]}" for field in FILTER_FIELDS if field in row and pd.notna(row[field])]
-    text.caption(" · ".join([f"id {row['id'][:12]}", *tags]))
-    text.markdown(f"**Question.** {row['question']}")
-    text.markdown(f"**Gold answer.** {row['gold']}")
+    image.caption(" · ".join([f"id {row['id'][:12]}", *tags]))
+    example_picker(image, n_rows)
+    image.markdown(f"**Question.** {row['question']}")
+    image.markdown(f"**Gold answer.** {row['gold']}")
 
     base = runs[0]
-    st.caption(f"Delta: F1 minus the first run ({base})")
-    # scores and answers in two separate rows of columns, so the delta badge (the first run has none) does not push
-    # the answers out of line
-    for column, run in zip(st.columns(len(runs)), runs, strict=True):
+    text.caption(f"Delta: F1 minus the first run ({base})")
+    for run in runs:
+        box = text.container(border=True)
         f1 = row[f1_col(run)]
         delta = None if run == base else f"{f1 - row[f1_col(base)]:+.3f}"
-        column.metric(run, f"{f1:.3f}", delta)
-    for column, run in zip(st.columns(len(runs)), runs, strict=True):
-        column.write(row[answer_col(run)] or "_(empty answer)_")
+        box.metric(run, f"{f1:.3f}", delta)
+        box.write(row[answer_col(run)] or "_(empty answer)_")
 
 
 def show_list(table: pd.DataFrame, runs: list[str]) -> None:
@@ -184,8 +198,28 @@ def show_list(table: pd.DataFrame, runs: list[str]) -> None:
         st.dataframe(table[columns], hide_index=True, column_config=config)
 
 
+TIGHT_TOP_CSS = """<style>
+[data-testid="stMainBlockContainer"] { padding-top: 4.25rem; }
+[data-testid="stMainBlockContainer"] h1 { padding: 0 0 0.75rem; }
+[data-testid="stSidebarHeader"] { display: none; }
+.st-key-page_tag { margin-bottom: -0.9rem; }
+/* the <style> and script holders are invisible but would each add a layout gap */
+[data-testid="stElementContainer"]:has(style), [data-testid="stElementContainer"]:has([data-testid="stHtml"]) {
+  position: absolute;
+}
+[data-testid="stSidebarUserContent"] { padding-top: 1rem; }
+</style>"""
+
+
+def page_title(title: str) -> None:
+    with st.container(key="page_tag"):
+        st.badge("Task 2", color="blue")  # a tag: the viewer shows Task 2 runs only
+    st.title(title)
+
+
 def browse_page() -> None:
-    st.title("MMCultureQA, Task 2: predictions viewer")
+    page_title("Viewer")
+    image_frame()
     require_dev_data()
     pull_button()
     runs = pick_runs()
@@ -195,19 +229,25 @@ def browse_page() -> None:
     if table.empty:
         st.info("No example matches the filters.")
         return
-    show_summary(table, runs)
-    st.divider()
-    show_example(pick_example(table), runs)
+    show_example(current_example(table), runs, len(table))
     st.divider()
     show_list(table, runs)
 
 
-# ---------------------------------------------------------------- Ask a model
+# ---------------------------------------------------------------- Chat
 
 NO_ADAPTER = "base model (no adapter)"
 SOURCE_DEV = "dev example"
 SOURCE_UPLOAD = "upload"
-CHAT_HEIGHT = 450  # px; the chat scrolls inside this, so the image stays in view
+CHAT_HEIGHT = 450  # px; the least the chat box gets, it is stretched to the window height by CHAT_BOX_CSS
+# the chat box fills the window: the height of the window minus the title above it and the input under it. The border
+# and the height belong to the layout wrapper around the keyed block, so both get the height.
+CHAT_BOX_CSS = """
+html body [data-testid="stLayoutWrapper"]:has(> .st-key-chat_box) {
+  height: calc(100vh - 390px) !important; min-height: calc(100vh - 390px) !important;
+}
+html body .st-key-chat_box { height: 100% !important; }
+"""
 
 
 @st.cache_resource(max_entries=1, show_spinner=False)  # one model in memory: another adapter replaces it
@@ -322,7 +362,7 @@ def show_turns(key: str) -> None:
                 st.caption(f"BERTScore F1: {turn['f1']:.3f} (official scorer, mmBERT-base)")
 
 
-# Runs in the page itself (not in the iframe), once: a second copy would only add another observer.
+# Runs in the page itself, once (guarded by window.mmcqaFullscreen): a second copy would only add another listener.
 FULLSCREEN_SCRIPT = """
 function show(src) {
   const overlay = document.createElement("div");
@@ -347,27 +387,17 @@ const style = document.createElement("style");
 style.textContent = '[data-testid="stImage"] img { cursor: zoom-in; }';
 document.head.appendChild(style);
 """
+# st.html drops a script-only snippet without running it, hence the empty <span>
 INSTALL_FULLSCREEN = (
-    "<script>const page = window.parent.document;"
-    "if (!page.getElementById('mmcqa-fullscreen')) {"
-    "const tag = page.createElement('script'); tag.id = 'mmcqa-fullscreen';"
-    f"tag.textContent = {json.dumps(FULLSCREEN_SCRIPT)}; page.head.appendChild(tag);"
-    "}</script>"
+    "<span hidden></span><script>if (!window.mmcqaFullscreen) { window.mmcqaFullscreen = true;"
+    + FULLSCREEN_SCRIPT
+    + "}</script>"
 )
 
 
-def clickable_image(image: Image.Image) -> None:
-    """The image as st.image shows it; a click on it shows it fullscreen on a dark overlay (click or Esc closes).
-
-    st.image has no click handler, so a tiny iframe (same origin as the page) installs one script in the page, once,
-    that listens for clicks on st.image images. It needs only Streamlit's `stImage` test id; the hover icon of
-    st.image works either way."""
-    st.image(image, width="stretch")
-    components.html(INSTALL_FULLSCREEN, height=0)
-
-
 def chat_page() -> None:
-    st.title("MMCultureQA, Task 2: ask a model")
+    page_title("Chat with model")
+    image_frame(CHAT_BOX_CSS)
     st.session_state.setdefault("chat", [])
     adapter = pick_adapter()
     picked = pick_image()
@@ -378,15 +408,15 @@ def chat_page() -> None:
     if st.sidebar.button("Clear chat", width="stretch"):
         st.session_state.chat = []
 
-    image, text = st.columns([1, 2])
+    image, text = st.columns(IMAGE_COLUMNS)
     with image:  # the whole image, always in view: only the chat scrolls
-        clickable_image(picked["image"])
+        st.image(picked["image"], width="stretch")
     question = None
     if picked["id"] is not None:
         image.markdown(f"**Dataset question.** {picked['question']}")
         if image.button("Ask the dataset question"):
             question = picked["question"]
-    chat_box = text.container(height=CHAT_HEIGHT)
+    chat_box = text.container(height=CHAT_HEIGHT, key="chat_box")
     typed = text.chat_input("Ask about this image")  # in a column it sits under the chat box, not at the page bottom
     question = typed or question
     with chat_box:
@@ -397,7 +427,9 @@ def chat_page() -> None:
 
 def main() -> None:
     st.set_page_config(page_title="MMCultureQA Task 2 viewer", layout="wide")
-    pages = [st.Page(browse_page, title="Browse runs", default=True), st.Page(chat_page, title="Ask a model")]
+    st.markdown(TIGHT_TOP_CSS, unsafe_allow_html=True)
+    st.sidebar.title("MMCultureQA")
+    pages = [st.Page(browse_page, title="Browse runs", default=True), st.Page(chat_page, title="Chat")]
     st.navigation(pages, position="top").run()
 
 
