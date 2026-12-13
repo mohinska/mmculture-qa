@@ -19,6 +19,12 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
 | Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | best on n=200; devtest: `notebooks/22_devtest_submission.ipynb` |
+| Qwen3-VL-4B-Instruct, `rag_v1` | 200 | 0.8119 | 19.67 | 0.369 | rejected: +0.020 over `gold_style_v1`, below `fewshot_length_v1` |
+| Qwen3-VL-4B-Instruct, `rag_length_v1` | 200 | 0.8202 | 22.29 | 0.396 | rejected: below `fewshot_length_v1` |
+| Qwen3-VL-4B-Instruct, `rag_wiki_v1` | 200 | 0.8101 | 19.36 | 0.365 | rejected: Wikipedia facts add nothing over `rag_v1` |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `rag_v1` | 200 | 0.8483 | 30.54 | 0.479 | rejected: -0.009 against the same adapter without retrieval (0.8573) |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `rag_wiki_v1` | 200 | 0.8490 | 31.12 | 0.479 | rejected: -0.008 against the same adapter without retrieval |
+| Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1`, MBR over 9 candidates | 200 | **0.8622** | 32.11 | 0.514 | +0.005 over greedy (0.8573), 0.0001 below the 0.8623 bar; best on n=200 |
 
 All runs: Kaggle T4 x2, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
 the `length_v1` and `fewshot*` prompts in `notebooks/23_fewshot_length.ipynb`. `length_v1` asks for about N words, N = median
@@ -26,6 +32,11 @@ gold length of the 10 most similar train questions (TF-IDF over the question); `
 questions with their gold answers as text (no images); `fewshot_length_v1` does both.
 `lora_r16_n4000`: LoRA (rank 16, alpha 32, 1 epoch) on 4,000 train rows (seed 0) with the `gold_style_v1` prompt, loss on
 the answer tokens only (`notebooks/24_lora_train.ipynb`).
+`rag_*`: the `rag_v1` prompt adds the 3 nearest train rows by image (SigLIP2) and question as text, `rag_wiki_v1` also 2
+Wikipedia summaries of the closest entities (`notebooks/25_rag.ipynb`, Colab). The LoRA was trained without retrieval,
+so retrieval at inference costs about 0.009. MBR (`notebooks/27_mbr.ipynb`, Kaggle, 53 min): greedy plus 8 samples
+(T=0.7, top_p=0.9), the candidate with the highest mean BERTScore F1 to the others is the answer; the best of the 9
+against the gold would reach 0.8907 (oracle, analysis only), greedy in that run 0.8571.
 
 ### Submissions (`devtest`, scored on EvalAI)
 
