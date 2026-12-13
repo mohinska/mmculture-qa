@@ -64,7 +64,7 @@ settings = run_settings(args, "t2_text", args.max_new_tokens, adapter=args.adapt
 save_run_meta(out, settings, n_done=len(done))
 print(f"{len(done)} done, {len(rows)} to run -> {out}")
 
-processor, model = load_vlm(args.model, args.dtype, args.load_4bit, adapter_dir)
+processor, model = load_vlm(args.model, args.dtype, args.load_4bit, adapter_dir, args.device)
 
 # ponytail: one row per call (the k samples are one generate call); batch rows if a full devtest run is too slow.
 for row in tqdm(rows):

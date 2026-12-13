@@ -25,6 +25,7 @@ def add_model_args(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--n", type=int, default=200, help="subset size (seed 0); 0 = full split")
     ap.add_argument("--dtype", default="float16", choices=DTYPES)
     ap.add_argument("--load-4bit", action="store_true", help="bitsandbytes NF4, compute dtype = --dtype")
+    ap.add_argument("--device", default="auto", help='"auto" (GPUs, then CPU: Kaggle, Colab) or one: mps, cuda, cpu')
 
 
 def run_settings(args: argparse.Namespace, task: str, max_new_tokens: int, **extra) -> dict:

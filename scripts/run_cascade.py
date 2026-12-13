@@ -46,7 +46,7 @@ settings = run_settings(args, "t1_speech_cascade", args.max_new_tokens, asr=args
 save_run_meta(out, settings, n_done=len(done))
 print(f"{len(done)} done, {len(rows)} to run -> {out}")
 
-processor, model = load_vlm(args.model, args.dtype, args.load_4bit)
+processor, model = load_vlm(args.model, args.dtype, args.load_4bit, device_map=args.device)
 for row in tqdm(rows):
     pred = answer_vlm(processor, model, row["image_path"], row["question"], args.prompt_id, args.max_new_tokens)
     save_jsonl([{"id": row["id"], "answer": pred, "lang": row["lang"]}], out, append=True)

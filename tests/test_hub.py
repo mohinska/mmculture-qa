@@ -17,6 +17,8 @@ def _write_jsonl(path, ids):
 def out(tmp_path, monkeypatch):
     monkeypatch.setattr(hub, "OUT", tmp_path)
     monkeypatch.setenv(hub.RUNS_REPO_ENV, "team/mmcqa-runs")
+    for task in hub.TASKS:  # the developer's .env may set these; the tests must not depend on it
+        monkeypatch.delenv(hub.task_env(task), raising=False)
     return tmp_path
 
 

@@ -78,7 +78,7 @@ if omni:
     )
     model.eval()
 else:
-    processor, model = load_vlm(args.model, args.dtype, args.load_4bit, adapter_dir)
+    processor, model = load_vlm(args.model, args.dtype, args.load_4bit, adapter_dir, args.device)
 
 
 def answer_omni(row):
