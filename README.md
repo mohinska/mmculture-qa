@@ -195,6 +195,7 @@ Weights and runs are public on the Hugging Face Hub (`docs/hub.md`): the adapter
 | Qwen3-VL-4B-Instruct + LoRA (4,000 rows) | gold_style_v1 | 0.8571 | 32.05 | 0.503 |
 | Qwen3-VL-4B-Instruct + LoRA (10,000 rows) | gold_style_v1 | 0.8573 | 32.05 | 0.504 |
 | Qwen3-VL-4B-Instruct + LoRA trained with retrieval (4,000 rows) | rag_v1 | 0.8611 | 33.24 | 0.516 |
+| the same, then trained on its own best answers (rejection sampling) | rag_v1 | 0.8619 | 32.69 | 0.519 |
 | Qwen3-VL-4B-Instruct + LoRA (10,000 rows), MBR over 9 candidates | gold_style_v1 | **0.8622** | 32.11 | 0.514 |
 | Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 |
 | Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 |

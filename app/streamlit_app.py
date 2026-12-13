@@ -315,7 +315,7 @@ def pick_adapter() -> str | None:
     choice = st.sidebar.selectbox("Model", [NO_ADAPTER, *names], index=1 if names else 0)
     if not names:
         st.sidebar.caption("No adapters in models/. Get one: `python scripts/hub_sync.py pull-adapter <name>`")
-    st.sidebar.caption(f"Base: {chat.BASE_MODEL}. Loads at the first question (and after a model change): ~1 min.")
+    st.sidebar.caption("Loads at the first question and after a model change: ~1 min.")
     return None if choice == NO_ADAPTER else choice
 
 
@@ -500,7 +500,7 @@ def chat_page(task: int) -> None:
     prompts = chat.chat_prompts(with_retrieval=picked["id"] is not None)
     default = chat.default_prompt(adapter, prompts)
     prompt_id = st.sidebar.selectbox("Prompt", prompts, index=prompts.index(default))
-    st.sidebar.caption("Default: the adapter's training prompt. Each question is answered on its own, as in the eval.")
+    st.sidebar.caption("Default: the adapter's training prompt.")
     if spoken:
         asr_model = pick_asr()
         upload = st.sidebar.file_uploader("Audio file with the question", type=["wav", "mp3", "flac", "ogg"])

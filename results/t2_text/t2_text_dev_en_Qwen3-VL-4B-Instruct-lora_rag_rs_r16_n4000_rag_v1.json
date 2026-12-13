@@ -1,0 +1,65 @@
+{
+  "result": [
+    {
+      "en": {
+        "BERTScore-F1": 0.861891,
+        "BERTScore-P": 0.874993,
+        "BERTScore-R": 0.850776,
+        "BLEU": 32.6928,
+        "ROUGE-L": 0.519099,
+        "Coverage": 1.0
+      }
+    }
+  ],
+  "submission_result": {
+    "BERTScore-F1": 0.861891,
+    "BERTScore-P": 0.874993,
+    "BERTScore-R": 0.850776,
+    "BLEU": 32.6928,
+    "ROUGE-L": 0.519099,
+    "Coverage": 1.0
+  },
+  "submission_metadata": {
+    "phase": "dev",
+    "language": "en",
+    "n_items": 200,
+    "n_empty": 0,
+    "duration_s": 13.2,
+    "f1_per_country": {
+      "?": 0.8619
+    }
+  },
+  "preds": "t2_text_dev_en_Qwen3-VL-4B-Instruct-lora_rag_rs_r16_n4000_rag_v1.jsonl",
+  "split": "dev",
+  "n": 200,
+  "n_missing": 800,
+  "bertscore_f1": 0.861891,
+  "bertscore_p": 0.874993,
+  "bertscore_r": 0.850776,
+  "bleu": 32.6928,
+  "rouge_l": 0.519099,
+  "coverage": 1.0,
+  "bertscore_model": "jhu-clsp/mmBERT-base",
+  "bertscore_layer": 17,
+  "bertscore_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82",
+  "date": "2026-12-13",
+  "run": {
+    "settings": {
+      "task": "t2_text",
+      "adapter": "lora_rag_rs_r16_n4000",
+      "retrieval": {
+        "embed_model": "google/siglip2-so400m-patch14-384",
+        "image_weight": 0.7
+      },
+      "model_id": "Qwen/Qwen3-VL-4B-Instruct",
+      "prompt_id": "rag_v1",
+      "max_new_tokens": 96,
+      "dtype": "float16",
+      "load_4bit": false,
+      "do_sample": false,
+      "seed": 0
+    },
+    "git_commit": "b6cca59",
+    "date": "2026-12-13"
+  }
+}

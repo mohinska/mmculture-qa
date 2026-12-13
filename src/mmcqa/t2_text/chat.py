@@ -14,6 +14,8 @@ from mmcqa.t2_text.prompts import PROMPTS, uses_retrieval
 
 BASE_MODEL = "Qwen/Qwen3-VL-4B-Instruct"
 DEFAULT_PROMPT = "gold_style_v1"
+# the prompts of the selected systems; the others were rejected in results/experiments.md
+CHAT_PROMPTS = ("gold_style_v1", "rag_v1", "fewshot_length_v1")
 # float16 as in the Kaggle eval runs; on CPU float16 is slow or unsupported, so float32 there (about 17 GB for 4B)
 DEVICE_DTYPES = {"cuda": "float16", "mps": "float16", "cpu": "float32"}
 
@@ -47,8 +49,8 @@ def train_settings(name: str) -> dict:
 def chat_prompts(with_retrieval: bool) -> list[str]:
     """Prompt ids the chat offers. Retrieval prompts need a dataset image id (a dev example, not an upload).
 
-    `official` is left out: it is the Qwen2.5-Omni message layout, not a Qwen3-VL prompt."""
-    return [p for p in PROMPTS if p != "official" and (with_retrieval or not uses_retrieval(p))]
+    Only CHAT_PROMPTS: the plain adapter and the retrieval adapter prompts, and the best prompt without an adapter."""
+    return [p for p in CHAT_PROMPTS if p in PROMPTS and (with_retrieval or not uses_retrieval(p))]
 
 
 def default_prompt(adapter: str | None, prompts: list[str]) -> str:
