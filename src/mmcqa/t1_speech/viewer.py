@@ -33,7 +33,7 @@ def list_runs(split: str = "dev") -> dict[str, Path]:
         pattern = preds_path(task, split, "*", "*")
         prefix = f"{task}_{split}_{LANG}_"
         for path in sorted(pattern.parent.glob(pattern.name)):
-            if not path.name.endswith(".scores.jsonl"):
+            if not path.name.endswith(text_viewer.NOT_RUNS):
                 runs[f"{kind}_{path.name.removesuffix('.jsonl').removeprefix(prefix)}"] = path
     return runs
 

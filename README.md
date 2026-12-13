@@ -26,6 +26,10 @@ from `requirements.txt` (`make setup`). In Task 1 the question is spoken: the au
 file or the microphone; Whisper transcribes it and the same VLM answers (the cascade; the end-to-end model is not in
 the chat).
 
+On a machine that lacks something, the sidebar has a **Missing on this machine** list by category (settings in
+`.env`, dev data, runs, scores, the default adapter and the base model) and one **Download everything** button that
+fetches it from Hugging Face (needs `HF_TOKEN` and the runs repo of the task in `.env`; docs/hub.md).
+
 ![The Chat page: a dev image, the dataset question, a click on the image opens it fullscreen](results/demo/demo.gif)
 
 ## Team

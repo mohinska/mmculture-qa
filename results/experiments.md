@@ -26,6 +26,7 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `rag_v1` | 200 | 0.8483 | 30.54 | 0.479 | rejected: -0.009 against the same adapter without retrieval (0.8573) |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `rag_wiki_v1` | 200 | 0.8490 | 31.12 | 0.479 | rejected: -0.008 against the same adapter without retrieval |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1`, MBR over 9 candidates | 200 | **0.8622** | 32.11 | 0.514 | +0.005 over greedy (0.8573), 0.0001 below the 0.8623 bar; best on n=200 |
+| Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (trained and answered with retrieval) | 200 | 0.8611 | 33.24 | 0.516 | best greedy: +0.004 over the LoRA without retrieval (paired 95% CI -0.002..+0.010, 88 wins / 97 losses: not significant), 0.0011 below MBR8 and 0.0012 below the 0.8623 bar |
 
 All runs: Kaggle T4 x2, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
 the `length_v1` and `fewshot*` prompts in `notebooks/23_fewshot_length.ipynb`. `length_v1` asks for about N words, N = median
@@ -34,6 +35,9 @@ questions with their gold answers as text (no images); `fewshot_length_v1` does 
 `lora_r16_n4000`: LoRA (rank 16, alpha 32, 1 epoch) on 4,000 train rows (seed 0) with the `gold_style_v1` prompt, loss on
 the answer tokens only (`notebooks/24_lora_train.ipynb`).
 `lora_r16_n10000`: the same setting on all 10,000 train rows (625 steps instead of 250); it is the main adapter now.
+`lora_rag_r16_n4000`: the `lora_r16_n4000` setting, but each training row has the 3 retrieved train neighbours in its `rag_v1`
+prompt (the row itself is never retrieved), so training and answering match (`notebooks/26_lora_rag_train.ipynb`, Colab, 0.77 h
+training, 7 min for the 200 answers).
 `rag_*`: the `rag_v1` prompt adds the 3 nearest train rows by image (SigLIP2) and question as text, `rag_wiki_v1` also 2
 Wikipedia summaries of the closest entities (`notebooks/25_rag.ipynb`, Colab). The LoRA was trained without retrieval,
 so retrieval at inference costs about 0.009. MBR (`notebooks/27_mbr.ipynb`, Kaggle, 53 min): greedy plus 8 samples

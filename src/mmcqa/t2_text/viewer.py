@@ -13,6 +13,7 @@ import pandas as pd
 from mmcqa.common.data import LANG, check_ids, load_jsonl, load_split, preds_path, require_answers, scores_path
 
 TASK = "t2_text"
+NOT_RUNS = (".scores.jsonl", ".candidates.jsonl")  # jsonl files next to a preds file that are not runs
 GOLD_FIELDS = ("id", "question", "answer", "image_path", "country", "category", "subcategory")
 
 
@@ -28,7 +29,7 @@ def list_runs(split: str = "dev") -> dict[str, Path]:
     """Run name (<model>_<prompt_id>) -> preds file, for every Task 2 preds file of `split`, sorted by name."""
     pattern = preds_path(TASK, split, "*", "*")
     prefix = f"{TASK}_{split}_{LANG}_"
-    files = [p for p in pattern.parent.glob(pattern.name) if not p.name.endswith(".scores.jsonl")]
+    files = [p for p in pattern.parent.glob(pattern.name) if not p.name.endswith(NOT_RUNS)]
     return {p.name.removesuffix(".jsonl").removeprefix(prefix): p for p in sorted(files)}
 
 

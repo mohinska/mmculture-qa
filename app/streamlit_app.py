@@ -3,6 +3,7 @@
 - Browse runs: one dev example at a time, with the answers and BERTScore F1 of several runs. For error analysis and
   the poster demo. Reads preds/ and the per-example scores that `make reproduce` wrote; nothing is generated or scored
   there. With the runs repo of the task set, a sidebar button pulls new runs from the Hugging Face Hub (docs/hub.md).
+  A sidebar list names what this machine lacks (data, runs, scores, adapter, base model), one button downloads it all.
   Task 1 adds the spoken question (audio player) and, for a cascade run, the transcript and its WER.
 - Chat: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
@@ -13,10 +14,7 @@
     make viewer        # same as: streamlit run app/streamlit_app.py
 """
 
-import os
 import random
-import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -25,11 +23,11 @@ import streamlit as st
 from PIL import Image
 
 from mmcqa.common import hub
-from mmcqa.common.data import REPO, load_split, split_path
+from mmcqa.common.data import load_split, split_path
 from mmcqa.common.metrics import f1_one, wer_one
 from mmcqa.t1_speech import speech
 from mmcqa.t1_speech import viewer as speech_viewer
-from mmcqa.t2_text import chat
+from mmcqa.t2_text import chat, missing
 from mmcqa.t2_text import viewer as text_viewer
 from mmcqa.t2_text.prompts import build_prompt
 from mmcqa.t2_text.viewer import answer_col, f1_col, scores_path
@@ -45,7 +43,6 @@ DEFAULT_RUNS = {  # Task 2: zero-shot baseline, best prompt, LoRA; Task 1: the f
     ),
     1: (),
 }
-PREDS_PATTERNS = {1: f"preds/t1_speech_*_{SPLIT}_*", 2: f"preds/t2_text_{SPLIT}_*"}
 FILTER_FIELDS = ("country", "category", "subcategory")
 ORDER_DATASET = "dataset order"
 ORDER_GAP = "F1 gap between two runs"
@@ -53,23 +50,11 @@ ORDER_SPREAD = "F1 spread across runs (max - min)"
 
 
 def require_dev_data() -> None:
-    """On a machine without the dev data (data/ is not in git): a download button instead of a traceback."""
+    """On a machine without the dev data (data/ is not in git): a hint to the sidebar button instead of a traceback."""
     if split_path("qa", SPLIT).exists():
         return
     st.warning(f"The {SPLIT} data is not on this machine (data/ is not in git, the dataset is CC BY-NC).")
-    if not os.environ.get("HF_TOKEN"):
-        st.info(
-            "Put `HF_TOKEN=...` into `.env` and restart the app. The same Hugging Face account must have accepted "
-            "the terms of `QCRI/MMCQA-SemEval27`."
-        )
-    if st.button(f"Download the {SPLIT} data (text questions and images) from Hugging Face"):
-        script = REPO / "scripts" / "download_data.py"
-        with st.spinner("Downloading, a few minutes"):
-            done = subprocess.run([sys.executable, str(script), SPLIT, "--task", "qa"], capture_output=True, text=True)
-        if done.returncode:
-            st.error(f"Download failed:\n\n```\n{done.stderr[-1500:]}\n```")
-        else:
-            st.rerun()
+    st.info("Download it with the button in the sidebar (needs `HF_TOKEN` in `.env`).")
     st.stop()
 
 
@@ -84,6 +69,31 @@ def example_audio() -> dict[str, str]:
     return speech_viewer.audio_paths(SPLIT)
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def hub_preds(task: int) -> list[str] | None:
+    return missing.hub_preds(task)
+
+
+def missing_panel(task: int) -> None:
+    """Sidebar list of what this machine lacks, by category, and one button that downloads all of it."""
+    found = missing.find(task, hub_preds(task))
+    if not found:
+        return
+    box = st.sidebar.expander(f"Missing on this machine ({sum(map(len, found.values()))})", expanded=True)
+    for category, items in found.items():
+        box.markdown(f"**{category}**" + "".join(f"\n- {item}" for item in items))
+    if "Scores" in found:
+        box.caption("Scores: the Hub copy comes with the button; otherwise `make reproduce` writes them.")
+    for error in st.session_state.pop("fetch_errors", []):
+        box.error(error)
+    if box.button("Download everything", type="primary", width="stretch"):
+        with st.spinner("Downloading: the data and the base model can take several minutes"):
+            st.session_state.fetch_errors = missing.fetch(task, found)
+        for cached in (hub_preds, load_table, dev_rows):
+            cached.clear()
+        st.rerun()
+
+
 def pull_button(task: int) -> None:
     """Sidebar button that downloads the dev preds and scores from the runs repo of the task, if it is set."""
     try:
@@ -92,8 +102,9 @@ def pull_button(task: int) -> None:
         return
     if st.sidebar.button("Pull new runs from the Hub", width="stretch"):
         with st.spinner(f"Downloading preds from {repo}"):
-            hub.pull([PREDS_PATTERNS[task]], tasks=(task,))
+            hub.pull([missing.PREDS_PATTERNS[task]], tasks=(task,))
         load_table.clear()
+        hub_preds.clear()
 
 
 def pick_runs(task: int) -> list[str]:
@@ -552,6 +563,7 @@ def main() -> None:
     st.markdown(TIGHT_TOP_CSS, unsafe_allow_html=True)
     st.sidebar.title("MMCultureQA")
     st.sidebar.radio("Task", [1, 2], index=1, format_func=lambda task: f"Task {task}", horizontal=True, key="task")
+    missing_panel(st.session_state.task)
     pages = [
         st.Page(browse_current_task, title="Browse runs", url_path="browse", default=True),
         st.Page(chat_current_task, title="Chat", url_path="chat"),
