@@ -18,14 +18,17 @@ from tqdm import tqdm
 from mmcqa.common.data import adapter_path, load_jsonl, load_split, preds_path, require_media, save_jsonl, save_run_meta
 from mmcqa.t2_text import knowledge, rag
 from mmcqa.t2_text.prompts import OFFICIAL, PROMPTS, uses_knowledge, uses_retrieval
-from mmcqa.t2_text.vlm import MAX_NEW_TOKENS, add_model_args, answer_vlm, load_vlm, quant_config, run_settings
-
-# Qwen2.5-Omni expects its own system identity (copied from the official baseline).
-OMNI_SYSTEM = (
-    "You are Qwen, a virtual human developed by the Qwen Team, Alibaba Group, capable of "
-    "perceiving auditory and visual inputs, as well as generating text and speech."
+from mmcqa.t2_text.vlm import (
+    MAX_NEW_TOKENS,
+    OMNI_MAX_NEW_TOKENS,
+    add_model_args,
+    answer_omni,
+    answer_vlm,
+    load_omni,
+    load_vlm,
+    omni_messages,
+    run_settings,
 )
-OMNI_MAX_NEW_TOKENS = 64  # as in the official baseline
 
 ap = argparse.ArgumentParser()
 add_model_args(ap)
@@ -61,64 +64,20 @@ save_run_meta(out, run_settings(args, "t2_text", max_new, **extra), n_done=len(d
 print(f"{len(done)} done, {len(rows)} to run -> {out}")
 
 # ponytail: one row per generate call, batch if the full dev run is too slow.
-if omni:
-    # lazy: only the Omni path needs these (transformers>=4.52, qwen-omni-utils)
-    import torch
-    from qwen_omni_utils import process_mm_info
-    from transformers import Qwen2_5OmniProcessor, Qwen2_5OmniThinkerForConditionalGeneration
-
-    processor = Qwen2_5OmniProcessor.from_pretrained(args.model, max_pixels=512 * 28 * 28)
-    # the thinker is the text-producing half; loading it alone skips the speech decoder
-    model = Qwen2_5OmniThinkerForConditionalGeneration.from_pretrained(
-        args.model,
-        torch_dtype=getattr(torch, args.dtype),
-        device_map="auto",
-        quantization_config=quant_config(args.dtype, args.load_4bit),
-        attn_implementation="sdpa",
-    )
-    model.eval()
+if omni:  # the official baseline layout: image, text question, OFFICIAL instruction (mmcqa.t2_text.vlm)
+    processor, model = load_omni(args.model, args.dtype, args.load_4bit, args.device)
 else:
     processor, model = load_vlm(args.model, args.dtype, args.load_4bit, adapter_dir, args.device)
 
 
-def answer_omni(row):
-    conversation = [
-        {"role": "system", "content": [{"type": "text", "text": OMNI_SYSTEM}]},
-        {
-            "role": "user",
-            "content": [
-                {"type": "image", "image": row["image_path"]},
-                {"type": "text", "text": row["question"]},
-                {"type": "text", "text": OFFICIAL},
-            ],
-        },
-    ]
-    text = processor.apply_chat_template(conversation, add_generation_prompt=True, tokenize=False)
-    audios, images, videos = process_mm_info(conversation, use_audio_in_video=False)
-    inputs = processor(
-        text=text,
-        audio=audios,
-        images=images,
-        videos=videos,
-        return_tensors="pt",
-        padding=True,
-        use_audio_in_video=False,
-    )
-    inputs = inputs.to(model.device).to(model.dtype)
-    with torch.inference_mode():
-        gen = model.generate(**inputs, do_sample=False, max_new_tokens=max_new)
-    text_out = processor.batch_decode(
-        gen[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True, clean_up_tokenization_spaces=False
-    )[0].strip()
-    del inputs, gen
-    torch.cuda.empty_cache()  # avoids a slow creep to OOM over a long run
-    return text_out
+def answer_omni_row(row):
+    return answer_omni(processor, model, omni_messages(row["image_path"], OFFICIAL, question=row["question"]), max_new)
 
 
 for row in tqdm(rows):
     try:
         pred = (
-            answer_omni(row)
+            answer_omni_row(row)
             if omni
             else answer_vlm(processor, model, row["image_path"], row["question"], args.prompt_id, max_new, row["id"])
         )

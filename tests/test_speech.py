@@ -151,3 +151,18 @@ def test_run_asr_transcribes_the_augmented_clips(fake_asr, fake_audio):
 
 def test_missed_names_ignores_case_and_first_word():
     assert speech.missed_names("What is Kushari in Cairo?", "what is the dish in cairo") == ["Kushari"]
+
+
+def test_e2e_prompts_have_no_question_slot_left():
+    for prompt in speech.E2E_PROMPTS.values():
+        assert "{" not in prompt
+
+
+def test_e2e_gold_style_is_gold_style_with_the_spoken_question():
+    from mmcqa.t2_text.prompts import GOLD_STYLE
+
+    spoken = "The question is spoken in the audio."
+    prompt = speech.E2E_PROMPTS["e2e_gold_style_v1"]
+
+    assert prompt.endswith(spoken)
+    assert prompt.removesuffix(spoken) == GOLD_STYLE.removesuffix("Question: {question}")

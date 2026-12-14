@@ -22,6 +22,7 @@ from mmcqa.common.data import (
     split_path,
 )
 from mmcqa.common.metrics import normalize, wer, wer_one
+from mmcqa.t2_text.prompts import GOLD_STYLE, OFFICIAL
 
 if TYPE_CHECKING:
     import numpy as np
@@ -55,6 +56,11 @@ ASR_SHORT = {
     "whisper-large-v3": "whisperlarge",
     "whisper-medium.en": "whispermedium",
     "whisper-small.en": "whispersmall",
+}
+# End-to-end instructions for Qwen2.5-Omni: the question is the audio, so the prompt has no {question} slot.
+E2E_PROMPTS = {
+    "e2e_official": OFFICIAL,  # the official baseline instruction, with the spoken question
+    "e2e_gold_style_v1": GOLD_STYLE.replace("\n\nQuestion: {question}", "\n\nThe question is spoken in the audio."),
 }
 # Proxies for real recorded test audio (dev and devtest are clean TTS).
 AUGMENTS = {

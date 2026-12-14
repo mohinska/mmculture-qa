@@ -1,6 +1,7 @@
-"""VLM loading and answering, shared by scripts/run_vlm.py (Task 2) and scripts/run_cascade.py (Task 1 cascade).
+"""VLM loading and answering, shared by scripts/run_vlm.py (Task 2), scripts/run_cascade.py (Task 1 cascade) and
+scripts/run_e2e.py (Task 1 end-to-end, Qwen2.5-Omni with the audio question).
 
-One place for the model, prompt and generation code, so the cascade and Task 2 stay comparable.
+One place for the model, prompt and generation code, so the cascade, end-to-end and Task 2 stay comparable.
 Heavy imports (torch, transformers) are inside the functions: importing this file needs neither.
 """
 
@@ -16,6 +17,13 @@ DTYPES = ("float16", "bfloat16", "float32")
 MAX_NEW_TOKENS = 96  # covers the 45-word cap of gold_style_v1
 # image processor config, one of these names depending on the transformers version that saved it
 PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json")
+# Qwen2.5-Omni expects its own system identity (copied from the official baseline).
+OMNI_SYSTEM = (
+    "You are Qwen, a virtual human developed by the Qwen Team, Alibaba Group, capable of "
+    "perceiving auditory and visual inputs, as well as generating text and speech."
+)
+OMNI_MAX_NEW_TOKENS = 64  # as in the official baseline
+OMNI_MAX_PIXELS = 512 * 28 * 28
 
 
 def add_model_args(ap: argparse.ArgumentParser) -> None:
@@ -84,6 +92,66 @@ def load_vlm(
         if not load_4bit:
             model = model.merge_and_unload()
     return processor, model
+
+
+def load_omni(model_id: str, dtype: str = "float16", load_4bit: bool = False, device_map: str = "auto") -> tuple:
+    """(processor, model) for Qwen2.5-Omni: only the thinker, the text-producing half (no speech decoder)."""
+    import torch
+    from transformers import Qwen2_5OmniProcessor, Qwen2_5OmniThinkerForConditionalGeneration
+
+    processor = Qwen2_5OmniProcessor.from_pretrained(model_id, max_pixels=OMNI_MAX_PIXELS)
+    model = Qwen2_5OmniThinkerForConditionalGeneration.from_pretrained(
+        model_id,
+        torch_dtype=getattr(torch, dtype),
+        device_map=device_map,
+        quantization_config=quant_config(dtype, load_4bit),
+        attn_implementation="sdpa",
+    )
+    model.eval()
+    return processor, model
+
+
+def omni_messages(
+    image_path: str, instruction: str, question: str | None = None, audio_path: str | None = None
+) -> list[dict]:
+    """The Omni system turn and one user turn: the image, the question as text or as audio, then the instruction."""
+    if (question is None) == (audio_path is None):
+        raise ValueError("pass exactly one of question (text, Task 2) and audio_path (spoken, Task 1 end-to-end)")
+    asked = {"type": "text", "text": question} if audio_path is None else {"type": "audio", "audio": audio_path}
+    return [
+        {"role": "system", "content": [{"type": "text", "text": OMNI_SYSTEM}]},
+        {
+            "role": "user",
+            "content": [{"type": "image", "image": image_path}, asked, {"type": "text", "text": instruction}],
+        },
+    ]
+
+
+def answer_omni(processor, model, messages: list[dict], max_new_tokens: int) -> str:
+    """Greedy answer of Qwen2.5-Omni to omni_messages()."""
+    import torch
+    from qwen_omni_utils import process_mm_info
+
+    text = processor.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+    audios, images, videos = process_mm_info(messages, use_audio_in_video=False)
+    inputs = processor(
+        text=text,
+        audio=audios,
+        images=images,
+        videos=videos,
+        return_tensors="pt",
+        padding=True,
+        use_audio_in_video=False,
+    )
+    inputs = inputs.to(model.device).to(model.dtype)
+    with torch.inference_mode():
+        gen = model.generate(**inputs, do_sample=False, max_new_tokens=max_new_tokens)
+    answer = processor.batch_decode(
+        gen[:, inputs["input_ids"].shape[1] :], skip_special_tokens=True, clean_up_tokenization_spaces=False
+    )[0].strip()
+    del inputs, gen
+    torch.cuda.empty_cache()  # avoids a slow creep to OOM over a long run
+    return answer
 
 
 def has_processor(adapter: str | Path) -> bool:
