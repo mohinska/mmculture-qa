@@ -1,0 +1,9 @@
+{
+  "asr": "dev_en_whisper-large-v3-turbo+noise10.jsonl",
+  "split": "dev",
+  "n": 200,
+  "wer_corpus": 0.0217,
+  "wer_mean": 0.0233,
+  "share_wer0": 0.835,
+  "share_wer_gt_0.25": 0.015
+}

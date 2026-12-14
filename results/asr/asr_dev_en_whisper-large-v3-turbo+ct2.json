@@ -1,0 +1,9 @@
+{
+  "asr": "dev_en_whisper-large-v3-turbo+ct2.jsonl",
+  "split": "dev",
+  "n": 200,
+  "wer_corpus": 0.0138,
+  "wer_mean": 0.0152,
+  "share_wer0": 0.89,
+  "share_wer_gt_0.25": 0.015
+}

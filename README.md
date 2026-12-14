@@ -232,6 +232,8 @@ ranks only, no team names):
 |---|---:|---:|
 | Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | **0.7912** | 0.0092 (0.0069 on all 1000) |
 | Cascade: the same, on all 1000 dev items | 0.7930 | 0.0069 |
+| Cascade: the same, audio with white noise at 10 dB SNR | 0.7903 | 0.0217 |
+| Cascade: the same, speech 10% faster | 0.7910 | 0.0095 |
 | Cascade: Whisper large-v3-turbo + Qwen3-VL-8B-Instruct, `gold_style_v1` | 0.7856 | 0.0092 |
 | End-to-end: official Qwen2.5-Omni-3B baseline (4-bit) | 0.7382 | - |
 | End-to-end: the same answers cut at the first newline (our post-processing) | 0.7547 | - |

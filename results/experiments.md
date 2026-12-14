@@ -94,6 +94,8 @@ Same model on `devtest` (n=1000, `hf` backend on Kaggle): corpus WER 0.80%, 90.3
 | 2026-12-14 | End-to-end: Qwen2.5-Omni-3B 4-bit, `e2e_gold_style_v1` | 200 | 0.7433 | rejected: -0.048 vs cascade |
 | 2026-10-23 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 200 | **0.7912** | **selected** |
 | 2026-12-14 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1`, all of dev (BLEU 15.93, ROUGE-L 0.328) | 1000 | 0.7930 | n=200 subset confirmed |
+| 2026-12-14 | Cascade on noisy audio: white noise at 10 dB SNR (`+noise10`), WER 2.17% | 200 | 0.7903 | robustness check |
+| 2026-12-14 | Cascade on 10% faster speech (`+speed110`), WER 0.95% | 200 | 0.7910 | robustness check |
 | 2026-10-24 | Cascade: turbo + Qwen3-VL-8B, `gold_style_v1` | 200 | 0.7856 | rejected (as in Task 2) |
 
 **Takeaways.** On TTS audio the cascade loses almost nothing to speech (0.7914 text vs 0.7912 speech for 4B): WER is
@@ -105,6 +107,17 @@ End-to-end stays 0.048 below the cascade, so the cascade is our Task 1 system (`
 
 On all 1000 dev items the cascade scores 0.7930, between the n=200 subset (0.7912) and devtest (0.7936), so the
 200-item dev comparisons carry over to the full split (`notebooks/14_cascade_full_dev.ipynb`).
+
+Perturbed audio hardly moves the answers: noise at 10 dB SNR more than doubles the WER (0.92% to 2.17%) and costs
+0.0008 BERTScore; 10% faster speech costs 0.0002. Both are inside the noise of 200 items (±0.003). The VLM answers
+well from slightly wrong transcripts, and names lost by Whisper ('ESSAOUIRA', 'Pointe') stay lost under every run
+(`notebooks/13_asr_names_augment.ipynb`).
+
+A Whisper names prompt (40 frequent capitalized words from train questions, `ct2` backend, dev n=200) lowers the WER
+from 1.38% to 1.25% against the same backend without it (88% vs 89% exact transcripts) and recovers none of the 3 lost
+names. All three are text written in the image ('ESSAOUIRA' on a boat, 'Royal Force', 'The Pointe'), so a general
+list cannot hold them; a per-image prompt (text read from the image) would be the next try. Not run through the
+cascade: the `ct2` backend runs on the CPU only.
 
 ### Submissions (`devtest`, scored on EvalAI)
 
@@ -119,4 +132,4 @@ Run on Kaggle with `scripts/run_asr.py` and `scripts/run_cascade.py` (`--split d
 ## Next
 
 - LoRA fine-tuning on train
-- Audio augmentation and our own recordings for Task 1
+- Our own recordings for Task 1 (real speech instead of TTS)
