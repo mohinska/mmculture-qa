@@ -66,8 +66,8 @@ per-question length target 0.033 (0.8245): the median answer length stays at 24-
 length per question more closely (mean gap 6.0 words vs 7.0) and reuse the gold phrasing (BLEU 23.2 vs 16.6). LoRA fine-tuning then adds
 0.033 on top (0.8571): it learns the gold style that prompts only approximate; 4,000 rows are as good as 10,000. Retrieved
 train rows in the prompt, with the adapter trained on them, add +0.004 on dev (not significant) and +0.0023 on devtest, and
-are the **final system** (`lora_rag_r16_n4000`, `rag_v1`: dev 0.8611, devtest 0.8594, rank 24 of the EvalAI leaderboard on
-2026-12-14, top 0.8839). Retrieval at inference only, without training on it, costs 0.009. MBR adds +0.005 on dev but needs 9
+are the **final system** (`lora_rag_r16_n4000`, `rag_v1`: dev 0.8611, devtest 0.8594, rank 24 of 42 on the EvalAI leaderboard on
+2026-12-14, top 0.8839, median 0.8640). Retrieval at inference only, without training on it, costs 0.009. MBR adds +0.005 on dev but needs 9
 answers per question. Rejection sampling (+0.0008) and GRPO (+0.0016 dev, -0.0002 devtest) did not move the score beyond
 noise, so this 4B adapter on these data stays at about 0.86. The final system beats the official baseline by 0.12 on dev
 (0.8611 against 0.7396).

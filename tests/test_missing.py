@@ -10,8 +10,9 @@ RUN = "preds/t2_text_dev_en_model_prompt.jsonl"
 
 @pytest.fixture
 def complete(fake_data, tmp_path, monkeypatch):
-    """Everything Task 2 needs is here: tokens, dev data, one scored run, the Chat adapters, the base model."""
+    """Tokens (both runs repos), dev data, one scored run, the Chat adapters and the base model are all here."""
     monkeypatch.setenv("HF_TOKEN", "x")
+    monkeypatch.setenv(hub.task_env(1), "me/mmcqa-runs-task1")
     monkeypatch.setenv(hub.task_env(2), "me/mmcqa-runs")
     monkeypatch.setattr(data, "OUT", tmp_path)
     (tmp_path / "preds").mkdir()

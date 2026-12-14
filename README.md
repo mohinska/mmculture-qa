@@ -11,26 +11,11 @@ Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.
 make viewer
 ```
 
-This opens a Streamlit app (`app/streamlit_app.py`) with a **Task 2** and a **Task 1** section in the top menu, each
-with two pages. **Browse runs** shows one dev example at a time: the image, the question, the gold answer and the
-answers of several runs side by side, each with its BERTScore F1. Runs are the scored `preds/t2_text_dev_*` files
-(Task 1: `preds/t1_speech_*_dev_*`; `make reproduce` first); examples can be filtered, searched and sorted by score or
-by the score gap between two runs, which is how we pick examples for error analysis and the poster. In Task 1 the
-example also has its spoken question (`python scripts/download_data.py dev --task sqa` for the audio) and a cascade
-run shows what the speech recognition heard, with the WER.
+A Streamlit app (`app/streamlit_app.py`) to look at the dataset and at how the models answer: **Browse runs** shows dev
+examples with the answers of several runs and their BERTScore F1, **Chat** asks a model about a dev image or your own
+(Task 1 with a spoken question). Whatever is missing on your machine can be downloaded from the sidebar (docs/hub.md).
 
-**Chat** answers a question about a dev image or an uploaded one with Qwen3-VL-4B, with or without a LoRA adapter
-from `models/` (`python scripts/hub_sync.py pull-adapter <name>`, or the sidebar field), using the same prompts as the
-eval runs. The model loads at the first question (CUDA, Apple Silicon or CPU). It needs torch, torchvision and peft
-from `requirements.txt` (`make setup`). In Task 1 the question is spoken: the audio of a dev example, an uploaded
-file or the microphone; Whisper transcribes it and the same VLM answers (the cascade; the end-to-end model is not in
-the chat).
-
-On a machine that lacks something, the sidebar has a **Missing on this machine** list by category (settings in
-`.env`, dev data, runs, scores, the default adapter and the base model) and one **Download everything** button that
-fetches it from Hugging Face (needs `HF_TOKEN` and the runs repo of the task in `.env`; docs/hub.md).
-
-_(to fill in: a GIF of the viewer, Browse runs and Chat, recorded at the end when the app is final: `results/demo/demo.gif`)_
+![The viewer: Browse runs and Chat for Task 1 and Task 2](results/demo/demo.gif)
 
 ## Team
 
@@ -224,8 +209,22 @@ help, 8B <= 4B), and LoRA fine-tuning on 4,000 train rows adds another 0.03 by t
 10,000 rows give the same). Retrieved train rows in the prompt, used in training too, add +0.004 on dev and +0.002 on devtest
 (not significant on dev). MBR over 9 candidates gives +0.005 on dev. Training the adapter on its own best answers
 (rejection sampling, +0.0008) and GRPO with the metric as the reward (+0.0016 on dev, -0.0002 on devtest) are noise. The
-final system (rank 24 on the devtest leaderboard) is 0.025 below the top (0.8839) and 0.12 above the official baseline on dev. Details and
+final system (rank 24 of 42 on the devtest leaderboard) is 0.025 below the top (0.8839) and 0.12 above the official baseline on dev. Details and
 verdicts of every run: [`results/experiments.md`](results/experiments.md).
+
+![Task 2: dev F1 of each step of our system](results/t2_text/t2_results.png)
+
+The figure is made by `python scripts/plot_t2_results.py` from `results/t2_text/`. Where the final system stands on the
+devtest leaderboard (EvalAI, 42 entries on 2026-12-14; all scores in `results/t2_text/devtest_leaderboard_2026-12-14.csv`,
+ranks only, no team names):
+
+| Devtest | BERTScore-F1 | BLEU | ROUGE-L |
+|---|---:|---:|---:|
+| Top (rank 1) | 0.8839 | 38.98 | 0.581 |
+| Median of the 42 entries | 0.8640 | 33.71 | 0.529 |
+| **Ours (rank 24 of 42)** | **0.8594** | 32.26 | 0.517 |
+| Organizers' baseline (question copy, rank 41) | 0.7070 | 5.98 | 0.247 |
+| Lowest (rank 42) | 0.3373 | 0.00 | 0.000 |
 
 ### Task 1 results on `dev`
 
