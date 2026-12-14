@@ -213,6 +213,7 @@ Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 | Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7947 | 16.10 | 0.330 |
 | Qwen3-VL-4B-Instruct + LoRA (rank 16) | gold_style_v1 | 0.8571 | 32.05 | 0.513 |
 | Qwen3-VL-4B-Instruct + LoRA trained with retrieval (rank 16) | rag_v1 | **0.8594** | 32.26 | 0.517 |
+| the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8592 | 32.47 | 0.516 |
 
 ### Task 1 results on `dev`
 

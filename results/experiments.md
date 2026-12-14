@@ -55,6 +55,7 @@ against the gold would reach 0.8907 (oracle, analysis only), greedy in that run 
 | Qwen3-VL-4B-Instruct, `gold_style_v1` | 1000 | 0.7947 | 16.10 | 0.330 | first submission; dev 0.7914 (n=200) holds on devtest |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 1000 | **0.8571** | 32.05 | 0.513 | team logic-circus (v2), rank 25 on 2026-12-13; dev 0.8571 (n=200) holds on devtest; the top is 0.8839 |
 | Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` | 1000 | **0.8594** | 32.26 | 0.517 | team logic-circus (v3), rank 24 on 2026-12-13; +0.0023 over the plain LoRA (dev +0.004, so the gain is smaller on devtest); the top is 0.8839 |
+| Qwen3-VL-4B-Instruct + LoRA `lora_rag_grpo_r16_n4000`, `rag_v1` (GRPO) | 1000 | 0.8592 | 32.47 | 0.516 | team logic-circus, 2026-12-14; -0.0002 against the retrieval LoRA it started from (0.8594): no gain, as dev (+0.0016, noise) suggested |
 
 Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2_text/` by hand.
 
