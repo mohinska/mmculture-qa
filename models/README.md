@@ -2,15 +2,28 @@
 
 Model weights are not in git (`models/*` is gitignored; only this file is committed).
 
-## What we use now
+## What we use
 
-Only off-the-shelf checkpoints from the Hugging Face Hub, loaded by name, so there is nothing to store here:
+Base checkpoints from the Hugging Face Hub, loaded by name, so there is nothing to store here:
 
 | Role | Checkpoint |
 |---|---|
 | VLM (Task 2, Task 1 cascade) | `Qwen/Qwen3-VL-4B-Instruct` |
 | ASR | `openai/whisper-large-v3-turbo` (`mlx-community/...` on Apple Silicon) |
 | End-to-end baseline | `Qwen/Qwen2.5-Omni-3B` (4-bit) |
+
+## Our adapters (Task 2, all on `Qwen/Qwen3-VL-4B-Instruct`, public on the Hub)
+
+| Adapter | Trained how | Prompt | Dev F1 (n=200) | Devtest F1 |
+|---|---|---|---:|---:|
+| `lora_r16_n4000` | LoRA, 4,000 train rows | `gold_style_v1` | 0.8571 | 0.8571 |
+| `lora_rag_r16_n4000` (**final**) | the same, with 3 retrieved train rows in the prompt | `rag_v1` | 0.8611 | 0.8594 |
+| `lora_rag_rs_r16_n4000` | the final one, continued on its own best answers (rejection sampling) | `rag_v1` | 0.8619 | not submitted |
+| `lora_rag_grpo_r16_n4000` | the final one, then GRPO with BERTScore F1 as the reward | `rag_v1` | 0.8627 | 0.8592 |
+| `lora_r16_n10000` | LoRA, all 10,000 rows (a check, not used) | `gold_style_v1` | 0.8573 | not submitted |
+
+The two self-training adapters are within noise of the final one (about +-0.005 on dev), so the final one stays; see
+`results/experiments.md`. Each is `mohinska/mmcqa-<name>`.
 
 ## Fine-tuned weights (LoRA)
 

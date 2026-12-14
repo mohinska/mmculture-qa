@@ -17,7 +17,7 @@ New run = new row and a new results file; nothing is overwritten.
 | Gemma 3 4B (bfloat16), `gold_style_v1` | 200 | 0.7690 | 10.22 | 0.273 | rejected: same size as Qwen3-VL-4B, 0.02 lower |
 | Qwen3-VL-4B-Instruct, `length_v1` | 200 | 0.7995 | 17.62 | 0.348 | rejected: +0.008, below few-shot |
 | Qwen3-VL-4B-Instruct, `fewshot_v1` | 200 | 0.8117 | 20.01 | 0.364 | rejected: +0.020, below few-shot + length |
-| Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | **selected** |
+| Qwen3-VL-4B-Instruct, `fewshot_length_v1` | 200 | **0.8245** | 23.17 | 0.402 | best without training; superseded by the LoRA below |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n4000`, `gold_style_v1` | 200 | **0.8571** | 32.05 | 0.503 | **main adapter**: 4,000 rows are enough; devtest 0.8571 (below) |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1` | 200 | 0.8573 | 32.05 | 0.504 | all 10,000 train rows: +0.0002 over 4,000 rows (a tie on n=200), so more data does not help; base of the notebook 25 and 27 dev runs |
 | Qwen3-VL-4B-Instruct, `rag_v1` | 200 | 0.8119 | 19.67 | 0.369 | rejected: +0.020 over `gold_style_v1`, below `fewshot_length_v1` |
@@ -63,8 +63,14 @@ Run with `notebooks/22_devtest_submission.ipynb`; result copied into `results/t2
 the gold answers) adds 0.06 F1 to every model; with `plain` the answers are 2-3x longer (median 66-71 words vs 24-34).
 Size did not help (8B ≤ 4B), family did (Qwen3-VL > Gemma 3). Train examples in the prompt add another 0.02, and with a
 per-question length target 0.033 (0.8245): the median answer length stays at 24-25 words, but answers follow the gold
-length per question more closely (mean gap 6.0 words vs 7.0) and reuse the gold phrasing (BLEU 23.2 vs 16.6). The best run
-beats the official baseline by 0.085.
+length per question more closely (mean gap 6.0 words vs 7.0) and reuse the gold phrasing (BLEU 23.2 vs 16.6). LoRA fine-tuning then adds
+0.033 on top (0.8571): it learns the gold style that prompts only approximate; 4,000 rows are as good as 10,000. Retrieved
+train rows in the prompt, with the adapter trained on them, add +0.004 on dev (not significant) and +0.0023 on devtest, and
+are the **final system** (`lora_rag_r16_n4000`, `rag_v1`: dev 0.8611, devtest 0.8594, rank 24 of the EvalAI leaderboard on
+2026-12-14, top 0.8839). Retrieval at inference only, without training on it, costs 0.009. MBR adds +0.005 on dev but needs 9
+answers per question. Rejection sampling (+0.0008) and GRPO (+0.0016 dev, -0.0002 devtest) did not move the score beyond
+noise, so this 4B adapter on these data stays at about 0.86. The final system beats the official baseline by 0.12 on dev
+(0.8611 against 0.7396).
 
 ## Task 1: Spoken VQA
 

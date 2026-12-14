@@ -171,16 +171,20 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
 `n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
-to beat. The **selected** Task 2 configuration is Qwen3-VL-4B-Instruct with a LoRA adapter (`lora_r16_n4000`, `gold_style_v1`); the
-variants with retrieval and MBR are in the table. The Task 1 cascade uses the same base model with `gold_style_v1`.
+to beat. The **final** Task 2 system is Qwen3-VL-4B-Instruct with the LoRA adapter `lora_rag_r16_n4000` (trained on 4,000
+train rows with retrieved similar train rows in the prompt) and the `rag_v1` prompt: dev 0.8611, devtest 0.8594. The plain
+LoRA `lora_r16_n4000` with `gold_style_v1` is the main adapter without retrieval. MBR and the two self-training runs are in
+the table; none of them is a reliable gain. The Task 1 cascade uses the same base model with `gold_style_v1`.
 Every run: [`results/experiments.md`](results/experiments.md).
 
 Weights and runs are public on the Hugging Face Hub (`docs/hub.md`): the adapters
 [`mohinska/mmcqa-lora_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n4000) and
-[`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000), the Task 2 runs
-[`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
+[`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000) (the final one), the two
+self-training adapters `mmcqa-lora_rag_rs_r16_n4000` and `mmcqa-lora_rag_grpo_r16_n4000` (no gain, kept for the record), and
+the Task 2 runs [`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
 [24 LoRA](notebooks/24_lora_train.ipynb), [25 retrieval](notebooks/25_rag.ipynb),
 [26 LoRA with retrieval](notebooks/26_lora_rag_train.ipynb), [27 MBR](notebooks/27_mbr.ipynb),
+[28 rejection sampling](notebooks/28_rejection_sampling.ipynb), [29 GRPO](notebooks/29_grpo.ipynb),
 [22 devtest submission](notebooks/22_devtest_submission.ipynb).
 
 ### Task 2 results on `dev`
@@ -215,6 +219,14 @@ Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 | Qwen3-VL-4B-Instruct + LoRA trained with retrieval (rank 16) | rag_v1 | **0.8594** | 32.26 | 0.517 |
 | the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8592 | 32.47 | 0.516 |
 
+**What Task 2 showed.** The prompt matters more than the model (`gold_style_v1` adds 0.06 F1 to every model; size did not
+help, 8B <= 4B), and LoRA fine-tuning on 4,000 train rows adds another 0.03 by teaching the style of the gold answers (all
+10,000 rows give the same). Retrieved train rows in the prompt, used in training too, add +0.004 on dev and +0.002 on devtest
+(not significant on dev). MBR over 9 candidates gives +0.005 on dev. Training the adapter on its own best answers
+(rejection sampling, +0.0008) and GRPO with the metric as the reward (+0.0016 on dev, -0.0002 on devtest) are noise. The
+final system (rank 24 on the devtest leaderboard) is 0.025 below the top (0.8839) and 0.12 above the official baseline on dev. Details and
+verdicts of every run: [`results/experiments.md`](results/experiments.md).
+
 ### Task 1 results on `dev`
 
 | System | BERTScore-F1 | WER |
@@ -248,10 +260,10 @@ _(to fill in: results figure, e.g. F1 by category or speech vs text by WER bin, 
 
 ```mermaid
 flowchart LR
-    A("Zero-shot<br/>baselines") --> B("Prompting<br/>and few-shot") --> C("LoRA fine-tuning<br/>on train") --> D("Final configs<br/>and test submission")
+    A("Zero-shot<br/>baselines") --> B("Prompting<br/>and few-shot") --> C("LoRA fine-tuning<br/>on train") --> D("Retrieval in<br/>prompt and training") --> E("MBR, rejection sampling,<br/>GRPO: no reliable gain") --> F("Final configs<br/>and test submission")
 
     classDef step fill:#F7F7F7,color:#000,stroke-width:0
-    class A,B,C,D step
+    class A,B,C,D,E,F step
 ```
 
 For Spoken VQA, the train and dev audio is synthetic while the test audio is real, so later work includes audio augmentation (noise, speed, reverb) and testing on our own recordings.
@@ -623,7 +635,7 @@ Both members agree with the above distribution.
 |---|---|---|
 | Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except `utils/official_scorer/` and `utils/format_checker/`, copied from the organizers |
 | Data | CC BY-NC, see [`data/README.md`](data/README.md) | not in this repo; non-commercial use only |
-| Fine-tuned adapters (planned) | non-commercial, inherit the data's terms | see [`models/README.md`](models/README.md) |
+| Fine-tuned adapters (public on the Hub) | non-commercial, inherit the data's terms | see [`models/README.md`](models/README.md) |
 | Text, poster, slides | CC BY 4.0 | |
 
 Cite this repo with [`CITATION.cff`](CITATION.cff). Cite the data as the organizers ask on the task website.
