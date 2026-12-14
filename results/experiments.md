@@ -129,11 +129,15 @@ cascade: the `ct2` backend runs on the CPU only.
 
 | Run | n | BERTScore F1 | BLEU | ROUGE-L | Note |
 |---|---:|---:|---:|---:|---|
-| Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 1000 | **0.7936** | 15.95 | 0.329 | first Task 1 submission; devtest WER 0.80%; Task 2 text twin 0.7947 (-0.0011) |
+| Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 1000 | 0.7936 | 15.95 | 0.329 | first Task 1 submission; devtest WER 0.80%; Task 2 text twin 0.7947 (-0.0011) |
+| Cascade: turbo + Qwen3-VL-4B + LoRA `lora_rag_r16_n4000`, `rag_v1` (final) | 1000 | **0.8582** | 31.72 | 0.513 | final Task 1 system: +0.0646 over the first submission; Task 2 text twin 0.8594 (-0.0012) |
 
 Run on Kaggle with `scripts/run_asr.py` and `scripts/run_cascade.py` (`--split devtest --n 0`); result copied into
 `results/t1_speech_cascade/` by hand. As on dev, speech costs almost nothing against the text question (-0.0011 here,
 -0.0002 on dev).
+
+The final system loses as little to speech on devtest: 0.8582 against 0.8594 for the same system with the text question
+(-0.0012; dev -0.0015). Speech costs about 0.001 for both the plain and the fine-tuned VLM.
 
 ## Next
 

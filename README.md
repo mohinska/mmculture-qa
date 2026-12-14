@@ -243,12 +243,14 @@ ranks only, no team names):
 
 ### Task 1 results on `devtest` (EvalAI leaderboard)
 
-Scored by the organizers on EvalAI (hidden answers, all 1000 items). The Task 2 row is the same VLM and prompt with
+Scored by the organizers on EvalAI (hidden answers, all 1000 items). Each Task 2 row is the system above it with
 the text question, for comparison.
 
 | System | BERTScore-F1 | BLEU | ROUGE-L | WER |
 |---|---:|---:|---:|---:|
-| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | **0.7936** | 15.95 | 0.329 | 0.0080 |
+| **Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (final)** | **0.8582** | 31.72 | 0.513 | 0.0080 |
+| Task 2 (text question): the same system | 0.8594 | 32.26 | 0.517 | - |
+| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7936 | 15.95 | 0.329 | 0.0080 |
 | Task 2 (text question): Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7947 | 16.10 | 0.330 | - |
 
 ASR models on `dev`
