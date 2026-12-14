@@ -230,7 +230,8 @@ ranks only, no team names):
 
 | System | BERTScore-F1 | WER |
 |---|---:|---:|
-| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | **0.7912** | 0.0092 (0.0069 on all 1000) |
+| **Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (final Task 2 system)** | **0.8596** | 0.0092 |
+| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7912 | 0.0092 (0.0069 on all 1000) |
 | Cascade: the same, on all 1000 dev items | 0.7930 | 0.0069 |
 | Cascade: the same, audio with white noise at 10 dB SNR | 0.7903 | 0.0217 |
 | Cascade: the same, speech 10% faster | 0.7910 | 0.0095 |

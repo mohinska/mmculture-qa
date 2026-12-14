@@ -96,9 +96,15 @@ Same model on `devtest` (n=1000, `hf` backend on Kaggle): corpus WER 0.80%, 90.3
 | 2026-12-14 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1`, all of dev (BLEU 15.93, ROUGE-L 0.328) | 1000 | 0.7930 | n=200 subset confirmed |
 | 2026-12-14 | Cascade on noisy audio: white noise at 10 dB SNR (`+noise10`), WER 2.17% | 200 | 0.7903 | robustness check |
 | 2026-12-14 | Cascade on 10% faster speech (`+speed110`), WER 0.95% | 200 | 0.7910 | robustness check |
+| 2026-12-14 | Cascade: turbo + Qwen3-VL-4B + LoRA `lora_rag_r16_n4000`, `rag_v1` (final Task 2 system; BLEU 32.50, ROUGE-L 0.511) | 200 | **0.8596** | **selected**: +0.068 over the cascade without the adapter, Task 2 text twin 0.8611 (-0.0015) |
 | 2026-10-24 | Cascade: turbo + Qwen3-VL-8B, `gold_style_v1` | 200 | 0.7856 | rejected (as in Task 2) |
 
-**Takeaways.** On TTS audio the cascade loses almost nothing to speech (0.7914 text vs 0.7912 speech for 4B): WER is
+**Takeaways.** The final Task 2 system (LoRA `lora_rag_r16_n4000` with `rag_v1`) carries over to speech almost in
+full: 0.8596 against 0.8611 with the text question, 153 of 200 answers identical (`notebooks/16_cascade_lora_rag.ipynb`).
+Most of the other 47 follow small transcript changes (case, punctuation, a split or joined word); 5 differ with the
+same question text (GPU noise).
+
+On TTS audio the cascade loses almost nothing to speech (0.7914 text vs 0.7912 speech for 4B): WER is
 under 1%. The real test audio will be harder, so this gap is a lower bound.
 
 Our end-to-end script reproduces the official baseline to the fourth digit (0.7382). The Task 2 `gold_style_v1`
