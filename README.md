@@ -234,6 +234,8 @@ ranks only, no team names):
 | Cascade: Whisper large-v3-turbo + Qwen3-VL-8B-Instruct, `gold_style_v1` | 0.7856 | 0.0092 |
 | End-to-end: official Qwen2.5-Omni-3B baseline (4-bit) | 0.7382 | - |
 | End-to-end: the same answers cut at the first newline (our post-processing) | 0.7547 | - |
+| End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, official instruction | 0.7382 | - |
+| End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, `gold_style_v1` instruction | 0.7433 | - |
 
 ### Task 1 results on `devtest` (EvalAI leaderboard)
 
