@@ -93,6 +93,7 @@ Same model on `devtest` (n=1000, `hf` backend on Kaggle): corpus WER 0.80%, 90.3
 | 2026-12-14 | End-to-end: Qwen2.5-Omni-3B 4-bit, `e2e_official`, our `run_e2e.py` | 200 | 0.7382 | reproduces the baseline |
 | 2026-12-14 | End-to-end: Qwen2.5-Omni-3B 4-bit, `e2e_gold_style_v1` | 200 | 0.7433 | rejected: -0.048 vs cascade |
 | 2026-10-23 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1` | 200 | **0.7912** | **selected** |
+| 2026-12-14 | Cascade: turbo + Qwen3-VL-4B, `gold_style_v1`, all of dev (BLEU 15.93, ROUGE-L 0.328) | 1000 | 0.7930 | n=200 subset confirmed |
 | 2026-10-24 | Cascade: turbo + Qwen3-VL-8B, `gold_style_v1` | 200 | 0.7856 | rejected (as in Task 2) |
 
 **Takeaways.** On TTS audio the cascade loses almost nothing to speech (0.7914 text vs 0.7912 speech for 4B): WER is
@@ -101,6 +102,9 @@ under 1%. The real test audio will be harder, so this gap is a lower bound.
 Our end-to-end script reproduces the official baseline to the fourth digit (0.7382). The Task 2 `gold_style_v1`
 instruction helps Omni only a little (+0.0051 BERTScore) and lowers BLEU (7.27 vs 10.18) and ROUGE-L (0.221 vs 0.252).
 End-to-end stays 0.048 below the cascade, so the cascade is our Task 1 system (`notebooks/15_e2e.ipynb`).
+
+On all 1000 dev items the cascade scores 0.7930, between the n=200 subset (0.7912) and devtest (0.7936), so the
+200-item dev comparisons carry over to the full split (`notebooks/14_cascade_full_dev.ipynb`).
 
 ### Submissions (`devtest`, scored on EvalAI)
 
