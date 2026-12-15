@@ -7,7 +7,8 @@
   Task 1 adds the spoken question (audio player) and, for a cascade run, the transcript and its WER.
 - Chat: a dev example or an uploaded image, a question, and the answer of Qwen3-VL-4B with or without a LoRA
   adapter from models/ (mmcqa.t2_text.chat). The model loads at the first question only, so browsing stays light.
-  Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick. In Task 1 the question is spoken
+  Needs torch, transformers and peft, and a GPU or Apple Silicon to be quick (an Intel Mac runs it on the CPU with
+  torch 2.2.2, slowly and without the F1 of the answer: the scorer needs torch >= 2.6). In Task 1 the question is spoken
   (a dev example's audio, an uploaded file or the microphone): Whisper transcribes it, then the same VLM answers
   (the cascade; the end-to-end model is not in the chat).
 
@@ -44,6 +45,10 @@ DEFAULT_RUNS = {  # Task 2: zero-shot baseline, best prompt, LoRA; Task 1: the f
 }
 CHAT_ASR = [speech.DEFAULT_ASR, "whisper-small.en"]  # the model of the cascade runs and a fast one for a CPU
 FILTER_FIELDS = ("country", "category", "subcategory")
+SEARCH_KEY = "browse_search"
+LIST_KEY = "browse_list"
+CHAT_SEARCH_KEY = "chat_search"
+CHAT_LIST_KEY = "chat_list"
 ORDER_DATASET = "dataset order"
 ORDER_GAP = "F1 gap between two runs"
 ORDER_SPREAD = "F1 spread across runs (max - min)"
@@ -137,7 +142,7 @@ def filter_rows(table: pd.DataFrame) -> pd.DataFrame:
             values = st.sidebar.multiselect(field.capitalize(), sorted(table[field].dropna().unique()))
             if values:
                 table = table[table[field].isin(values)]
-    text = st.sidebar.text_input("Search question or gold answer")
+    text = st.session_state.get(SEARCH_KEY, "")  # the box is in the list at the bottom of the page (show_list)
     if text:
         hit = table["question"].str.contains(text, case=False, regex=False)
         hit |= table["gold"].str.contains(text, case=False, regex=False)
@@ -241,11 +246,27 @@ def show_spoken_question(where, example_id: str) -> None:
         where.caption(f"Audio not on this machine: `python scripts/download_data.py {SPLIT} --task sqa`")
 
 
+def open_selected_row() -> None:
+    """Callback of the list: a click on a row makes it the current example (runs before the page is redrawn)."""
+    rows = st.session_state[LIST_KEY].selection.rows
+    if rows:
+        st.session_state.position = rows[0] + 1
+
+
 def show_list(table: pd.DataFrame, runs: list[str]) -> None:
+    """The search box and the table of every shown example; a click on a row opens that example above."""
     with st.expander(f"All {len(table)} shown examples"):
+        st.text_input("Search question or gold answer", key=SEARCH_KEY)
         columns = ["question", "gold", *[f1_col(run) for run in runs]]
         config = {"question": st.column_config.TextColumn(width="large")}
-        st.dataframe(table[columns], hide_index=True, column_config=config)
+        st.dataframe(
+            table[columns],
+            hide_index=True,
+            column_config=config,
+            key=LIST_KEY,
+            on_select=open_selected_row,
+            selection_mode="single-row",
+        )
 
 
 TIGHT_TOP_CSS = """<style>
@@ -277,10 +298,10 @@ def browse_page(task: int) -> None:
     table = sort_rows(filter_rows(table), runs)
     if table.empty:
         st.info("No example matches the filters.")
-        return
-    show_example(current_example(table), runs, len(table), task)
-    st.divider()
-    show_list(table, runs)
+    else:
+        show_example(current_example(table), runs, len(table), task)
+        st.divider()
+    show_list(table, runs)  # also when empty: it holds the search box, which has to be cleared
 
 
 # ---------------------------------------------------------------- Chat
@@ -319,28 +340,55 @@ def pick_adapter() -> str | None:
     return None if choice == NO_ADAPTER else choice
 
 
-def pick_dev_row() -> dict:
-    """A dev example found by a word in its question or gold answer, from a drop-down of questions, or with Random."""
-    require_dev_data()
+def searched_dev_rows() -> list[dict]:
+    """The dev examples whose question or gold answer has the text of the search box (all of them without a text)."""
+    text = st.session_state.get(CHAT_SEARCH_KEY, "").strip().lower()
     rows = dev_rows()
-    text = st.sidebar.text_input("Search question or gold answer").strip().lower()
     if text:
         rows = [r for r in rows if text in r["question"].lower() or text in r["answer"].lower()]
+    return rows
+
+
+def open_chat_row() -> None:
+    """Callback of the chat list: a click on a row selects that dev example (runs before the page is redrawn)."""
+    picked = st.session_state[CHAT_LIST_KEY].selection.rows
+    if picked:
+        st.session_state.dev_id = searched_dev_rows()[picked[0]]["id"]
+
+
+def show_dev_list() -> None:
+    """The search box and the table of the found dev examples; a click on a row asks about that example."""
+    rows = searched_dev_rows()
+    with st.expander(f"All {len(rows)} shown examples"):
+        st.text_input("Search question or gold answer", key=CHAT_SEARCH_KEY)
+        table = pd.DataFrame(rows, columns=["question", "answer"]).rename(columns={"answer": "gold"})
+        config = {"question": st.column_config.TextColumn(width="large")}
+        st.dataframe(
+            table,
+            hide_index=True,
+            column_config=config,
+            key=CHAT_LIST_KEY,
+            on_select=open_chat_row,
+            selection_mode="single-row",
+        )
+
+
+def pick_dev_row() -> dict:
+    """A dev example: the Random button, or a click in the list under the chat (the first one at the start)."""
+    require_dev_data()
+    rows = searched_dev_rows()
     if not rows:
         st.info("No dev example matches the search.")
+        show_dev_list()  # it holds the search box, which has to be cleared
         st.stop()
     by_id = {r["id"]: r for r in rows}
     if st.session_state.get("dev_id") not in by_id:  # first run, or the search removed the earlier choice
-        st.session_state.pop("dev_id", None)
+        st.session_state.dev_id = next(iter(by_id))
 
     def choose_random() -> None:
         st.session_state.dev_id = random.choice(list(by_id))
 
-    def label(id_: str) -> str:
-        return by_id[id_]["question"][:90]
-
     st.sidebar.button("Random example", on_click=choose_random, width="stretch")
-    st.sidebar.selectbox(f"Dev example ({len(rows)})", list(by_id), format_func=label, key="dev_id")
     return by_id[st.session_state.dev_id]
 
 
@@ -360,6 +408,16 @@ def pick_image() -> dict:
         st.stop()
     image = Image.open(row["image_path"]).convert("RGB")
     return {"key": row["id"], "image": image, "id": row["id"], "question": row["question"], "gold": row["answer"]}
+
+
+def bertscore_available() -> bool:
+    """Is torch new enough for the scorer? Its mmBERT checkpoint is a .bin file, which transformers loads only with
+    torch >= 2.6; an Intel Mac gets torch 2.2.2 (requirements.txt), so the chat answers there without a score."""
+    from importlib.metadata import version
+
+    from packaging.version import Version
+
+    return Version(version("torch").split("+")[0]) >= Version("2.6")
 
 
 def ask(
@@ -390,7 +448,7 @@ def ask(
         return
     gold = picked["gold"] if dataset_question else None
     f1 = None
-    if gold:
+    if gold and bertscore_available():
         with st.spinner("Scoring (the first time it loads the BERTScore model)"):
             f1 = f1_one(answer, gold)
     turn = {"key": picked["key"], "task": task, "question": question, "note": note, "answer": answer}
@@ -409,7 +467,10 @@ def show_turns(key: str, task: int) -> None:
             st.caption(f"{turn['model']} · prompt {turn['prompt_id']}")
             if turn["gold"]:
                 st.caption(f"Gold answer: {turn['gold']}")
-                st.caption(f"BERTScore F1: {turn['f1']:.3f} (official scorer, mmBERT-base)")
+                if turn["f1"] is None:
+                    st.caption("BERTScore F1 is not computed: the scorer needs torch >= 2.6 (an Intel Mac has 2.2.2).")
+                else:
+                    st.caption(f"BERTScore F1: {turn['f1']:.3f} (official scorer, mmBERT-base)")
 
 
 # Runs in the page itself, once (guarded by window.mmcqaFullscreen): a second copy would only add another listener.
@@ -535,6 +596,8 @@ def chat_page(task: int) -> None:
         elif question:
             ask(question, picked, adapter, prompt_id, task=2, dataset_question=question == picked["question"])
         show_turns(picked["key"], task)
+    if picked["id"] is not None:
+        show_dev_list()
 
 
 def browse_current_task() -> None:
