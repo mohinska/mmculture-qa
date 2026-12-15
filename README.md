@@ -24,6 +24,8 @@ A Streamlit app ([`app/streamlit_app.py`](app/streamlit_app.py)) to look at the 
 | <img src="https://github.com/mohinska.png?size=80" width="48" alt="mohinska"/> | Maryna Ohinska | [@mohinska](https://github.com/mohinska) | Task 2, Textual VQA: VLM selection, prompting, fine-tuning |
 | <img src="https://github.com/PechenenkoYara.png?size=80" width="48" alt="PechenenkoYara"/> | Yaryna Pechenenko | [@PechenenkoYara](https://github.com/PechenenkoYara) | Task 1, Spoken VQA: ASR, cascade, end-to-end audio models |
 
+**Mentors:** Oleksandr Kosovan, Marta Sumyk
+
 ## Problem and motivation
 
 Vision-language models describe what is in a picture well, but they often miss what it means locally: the name of a
@@ -63,7 +65,7 @@ Source: [QCRI/MMCQA-SemEval27](https://huggingface.co/datasets/QCRI/MMCQA-SemEva
 | devtest | 1,000 | synthetic (TTS) | no (hidden) |
 | test | not yet released  | real recordings | no |
 
-Each example is one JSON line:
+Data structure:
 
 | Field | Description |
 |---|---|
@@ -71,28 +73,15 @@ Each example is one JSON line:
 | `image` | path to the image, `images/<id>.jpg` |
 | `question` | question text (`Task 2`) |
 | `audio` | path to the spoken question (`Task 1`) |
-| `answer` | gold answer (absent in devtest and test) |
+| `answer` | gold answer (absent in `devtest` and `test`) |
 
-Example (`qa/mena/dev_en.jsonl`):
+Example of data:
 
 ```json
 {"id": "065bd70c...",
  "image": "images/065bd70c....jpg",
  "question": "What cultural significance do lanterns like the ones shown in the image have in traditional marketplaces?",
  "answer": "Lanterns like these often symbolize hospitality and are commonly used in traditional marketplaces for decoration and lighting, creating a warm and inviting atmosphere. They are particularly prevalent in Middle Eastern and North African cultures."}
-```
-
-Gold answers are often a full sentence or two (median 24 words on dev), not a single word. That matters for BERTScore and for how we prompt. Details: [`notebooks/00_EDA.ipynb`](notebooks/00_EDA.ipynb).
-
-Layout after `download_data.py`:
-
-```
-data/
-├── qa/mena/{train,dev,devtest}_en.jsonl     # Task 2: image + text question
-├── sqa/mena/{train,dev,devtest}_en.jsonl    # Task 1: image + audio question
-└── archives/
-    ├── images/                               # unpacked from images_mena_{split}.zip
-    └── audio/                                # unpacked from audio_mena_en_{split}.zip
 ```
 
 ## Approach
@@ -110,35 +99,33 @@ Comparing either one with Task 2 on the same examples shows how much is lost to 
 
 ### Candidates
 
-All candidates are open-weight models: **Qwen3-VL 4B and 8B** differ only in size and **Gemma 3 4B** is a different family of the same size as the 4B, so the comparison separates the effect of size from the effect of the model family. **Whisper large-v3-turbo** was the most accurate ASR we tried, and **Qwen2.5-Omni** is the open model that takes audio directly (the end-to-end setup) and the one used by the official baseline.
+All candidates are open-weight models: **Qwen3-VL 4B and 8B** differ only in size and **Gemma 3 4B** is a different family of the same size as the 4B, so the comparison separates the effect of size from the effect of the model family. **Whisper large-v3-turbo** was the most accurate of the three Whisper sizes we tried, and **Qwen2.5-Omni** is the open model that takes audio directly (the end-to-end setup) and the one used by the official baseline.
 
 | Component | Candidates |
 |---|---|
 | VLM (Task 2, Task 1 cascade) | Qwen3-VL-8B-Instruct, Qwen3-VL-4B, Gemma 3 4B |
-| ASR (Task 1 cascade) | Whisper large-v3-turbo |
+| ASR (Task 1 cascade) | Whisper small.en (244M), medium.en (769M), large-v3-turbo (809M) |
 | End-to-end audio model (Task 1) | Qwen2.5-Omni |
 | Official reference baseline (not our model) | Qwen2.5-Omni-3B, 4-bit |
 
 ## Results
 
-The final Task 2 system is S5: Qwen3-VL-4B-Instruct with the LoRA adapter `lora_rag_r16_n4000` (trained on 4,000 train rows
-with retrieved similar train rows in the prompt) and the `rag_v1` prompt, dev 0.8611 and devtest 0.8594 (rank 24 of 42). The
-final Task 1 system is the cascade with the same model, devtest 0.8582. Every run: [`results/experiments.md`](results/experiments.md).
+Final Task 2 system (S5): Qwen3-VL-4B-Instruct with the LoRA adapter `lora_rag_r16_n4000` and the `rag_v1` prompt.
+Final Task 1 system: the cascade Whisper large-v3-turbo + S5.
 
-Weights and runs are public on the Hugging Face Hub ([`docs/hub.md`](docs/hub.md)): the adapters
-[`mohinska/mmcqa-lora_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n4000) and
-[`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000) (the final one), the two
-self-training adapters `mmcqa-lora_rag_rs_r16_n4000` and `mmcqa-lora_rag_grpo_r16_n4000` (no gain), and
-the Task 2 runs [`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
-[24 LoRA](notebooks/24_lora_train.ipynb), [25 retrieval](notebooks/25_rag.ipynb),
-[26 LoRA with retrieval](notebooks/26_lora_rag_train.ipynb), [27 MBR](notebooks/27_mbr.ipynb),
-[28 rejection sampling](notebooks/28_rejection_sampling.ipynb), [29 GRPO](notebooks/29_grpo.ipynb),
-[22 devtest submission](notebooks/22_devtest_submission.ipynb).
+| | Dev F1 | Devtest F1 | Devtest rank |
+|---|---:|---:|---:|
+| **Task 2: Textual VQA** (S5) | 0.8611 | 0.8594 | 24 of 42 |
+| **Task 1: Spoken VQA** (cascade with S5) | 0.8596 | 0.8582 | 10 of 17 |
 
-### Systems compared
+Every run, with its verdict: [`results/experiments.md`](results/experiments.md). Dev numbers are on the fixed 200-item
+subset (`n=200, seed=0`), devtest on all 1,000 items; a difference below 0.005 F1 on dev is noise.
 
-Each system adds one thing to the one before it. Every other run is in the full list below and in
-[`results/experiments.md`](results/experiments.md); the weights and prompts are in [`models/README.md`](models/README.md).
+### Task 2: Textual VQA
+
+#### Systems
+
+Each system adds one thing to the one before it.
 
 | ID | System | Prompt | Dev F1 | Devtest F1 | Entity recall |
 |---|---|---|---:|---:|---:|
@@ -149,66 +136,25 @@ Each system adds one thing to the one before it. Every other run is in the full 
 | S4 | Qwen3-VL-4B-Instruct + LoRA on 4,000 train rows (`lora_r16_n4000`) | gold_style_v1 | 0.8571 | 0.8571 | 0.642 |
 | **S5** | **S4 trained and answered with 3 retrieved train rows in the prompt (`lora_rag_r16_n4000`): the final system** | rag_v1 | **0.8611** | **0.8594** | 0.643 |
 
-Task 1 uses the same systems behind the speech recognition (Whisper large-v3-turbo, then the VLM answers the transcript):
+Also tried, with no reliable gain (dev F1, against 0.7914 for S2 and 0.8571 for S4):
 
-| ID | System | Dev F1 | Devtest F1 | WER |
-|---|---|---:|---:|---:|
-| S0 | Qwen2.5-Omni-3B end-to-end, the organizers' baseline | 0.7382 | - | - |
-| S2 + Whisper | cascade with S2 | 0.7912 | 0.7936 | 0.0092 |
-| **S5 + Whisper** | **cascade with S5: the final Task 1 system** | **0.8596** | **0.8582** | 0.0092 |
+- Qwen3-VL-8B (0.7881) and Gemma 3 4B (0.7690) with the gold-style prompt.
+- All 10,000 train rows instead of 4,000 (0.8573).
+- MBR over 9 candidates (0.8622), rejection sampling on its own best answers (0.8619) and GRPO with BERTScore F1 as the
+  reward (0.8627 on dev, 0.8592 on devtest): all within noise of S5.
 
-Also tried, with no reliable gain: Qwen3-VL-8B (0.7881 with `gold_style_v1`,
-twice the size of S2, no gain), Gemma 3 4B (0.7690), all 10,000 train rows instead of 4,000 (0.8573), MBR over 9 candidates
-(0.8622, +0.005 over greedy), rejection sampling (0.8619) and GRPO (0.8627 on dev, 0.8592 on devtest). Dev numbers are on
-the fixed 200-item subset (`n=200, seed=0`), devtest on all 1,000 items; a difference below 0.005 F1 on dev is noise.
+The two halves of S3 on their own: the length target 0.7995, few-shot examples 0.8117.
 
-### Task 2: Textual VQA
+#### Entity recall
 
-#### Dev: all runs (full list)
+BERTScore compares meaning, so an answer about the wrong landmark scores almost as high as the right one. Entity recall
+checks the facts: the share of the cultural entities in the gold answer (places, landmarks, peoples, languages, events,
+organizations, persons) that the model's answer names too. The entities come from spaCy NER; those already in the question are left out, because a model can copy them.
 
-The rows with an ID are the systems above. Entity recall (strict) is explained [below](#entity-recall-beyond-bertscore).
+#### What Task 2 showed
 
-| ID | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L | Entity recall |
-|---|---|---|---:|---:|---:|---:|
-| S1 | Qwen3-VL-4B-Instruct | plain | 0.7328 | 5.61 | 0.233 | 0.599 |
-| S2 | Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7914 | 16.63 | 0.323 | 0.511 |
-| | Qwen3-VL-4B-Instruct | length_v1 | 0.7995 | 17.62 | 0.348 | 0.577 |
-| | Qwen3-VL-4B-Instruct | fewshot_v1 | 0.8117 | 20.01 | 0.364 | 0.634 |
-| S3 | Qwen3-VL-4B-Instruct | fewshot_length_v1 | 0.8245 | 23.17 | 0.402 | 0.668 |
-| S4 | Qwen3-VL-4B-Instruct + LoRA (4,000 rows) | gold_style_v1 | 0.8571 | 32.05 | 0.503 | 0.642 |
-| | Qwen3-VL-4B-Instruct + LoRA (10,000 rows) | gold_style_v1 | 0.8573 | 32.05 | 0.504 | 0.642 |
-| S5 | Qwen3-VL-4B-Instruct + LoRA trained with retrieval (4,000 rows) | rag_v1 | 0.8611 | 33.24 | 0.516 | 0.643 |
-| | the same, then trained on its own best answers (rejection sampling) | rag_v1 | 0.8619 | 32.69 | 0.519 | 0.607 |
-| | the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8627 | 33.25 | 0.514 | 0.590 |
-| | Qwen3-VL-4B-Instruct + LoRA (10,000 rows), MBR over 9 candidates | gold_style_v1 | **0.8622** | 32.11 | 0.514 | 0.636 |
-| | Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 | 0.560 |
-| | Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 | 0.567 |
-| | Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 | 0.523 |
-| | Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 | 0.501 |
-| S0 | Qwen2.5-Omni-3B (official baseline, n=1000) | official | 0.7396 | 9.67 | 0.251 | 0.384 |
-
-#### Devtest (EvalAI leaderboard)
-
-Scored by the organizers on EvalAI (hidden answers, all 1000 items).
-
-| Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
-|---|---|---:|---:|---:|
-| Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7947 | 16.10 | 0.330 |
-| Qwen3-VL-4B-Instruct + LoRA (rank 16) | gold_style_v1 | 0.8571 | 32.05 | 0.513 |
-| Qwen3-VL-4B-Instruct + LoRA trained with retrieval (rank 16) | rag_v1 | **0.8594** | 32.26 | 0.517 |
-| the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8592 | 32.47 | 0.516 |
-
-**What Task 2 showed.** The prompt matters more than the model (`gold_style_v1` adds 0.06 F1 to every model; size did not
-help, 8B <= 4B), and LoRA fine-tuning on 4,000 train rows adds another 0.03 by teaching the style of the gold answers (all
-10,000 rows give the same). Retrieved train rows in the prompt, used in training too, add +0.004 on dev and +0.002 on devtest
-(not significant on dev). MBR over 9 candidates gives +0.005 on dev. Training the adapter on its own best answers
-(rejection sampling, +0.0008) and GRPO with the metric as the reward (+0.0016 on dev, -0.0002 on devtest) are noise. The
-final system (rank 24 of 42 on the devtest leaderboard) is 0.025 below the top (0.8839) and 0.12 above the official baseline on dev. Details and
-verdicts of every run: [`results/experiments.md`](results/experiments.md).
-
-#### Dev F1 by step
-
-![Task 2: dev F1 of each step of our system](results/t2_text/t2_results.png)
+- The prompt matters more than the model: `gold_style_v1` adds 0.06 F1 to every model, and the 8B model does not help.
+- LoRA on 4,000 train rows adds another 0.03 by teaching the style of the gold answers. Retrieval adds +0.004 (noise).
 
 #### Leaderboard situation, Task 2 (EvalAI devtest, 42 entries, 2026-12-14)
 
@@ -218,62 +164,39 @@ verdicts of every run: [`results/experiments.md`](results/experiments.md).
 | Median of the 42 entries | 0.8640 | 33.71 | 0.529 |
 | **Ours (rank 24 of 42)** | **0.8594** | 32.26 | 0.517 |
 | Organizers' baseline (question copy, rank 41) | 0.7070 | 5.98 | 0.247 |
-| Lowest (rank 42) | 0.3373 | 0.00 | 0.000 |
-
-#### Entity recall: beyond BERTScore
-
-BERTScore compares meaning, so an answer about the wrong landmark scores almost as high as the right one. Entity recall
-checks the facts: the cultural entities (places, landmarks, peoples, languages, events, organizations, persons) of the
-gold answer that the model's answer names too. The entities come from spaCy NER (`en_core_web_sm`) on the gold answer;
-those already in the question are left out, because a model can copy them. **Strict** counts an entity only when all its
-words are in the answer ("Burj Khalifa"); **lenient** counts it when half of its words are ("Khalifa Tower"). The
-numbers above are strict. Only the examples whose gold has entities count: about half of dev (100 of 200 for `n=200`).
-It is written to `results/t2_text/<run>.entity.json` by `python scripts/entity_recall.py`.
-
-What it shows on `dev`:
-
-- The gold-style prompt (S1 to S2) adds 0.06 BERTScore F1 but not entities: entity recall goes from 0.599 to 0.511
-  (paired 90% interval -0.18..0.00). The gain of the prompt is the style of the answer, not knowledge.
-- Few-shot examples with a length target (S2 to S3) and the LoRA (S2 to S4) are where entities come back: +0.157
-  (90% interval +0.08..+0.23) and +0.132 (+0.05..+0.22).
-- Retrieval (S4 to S5) adds 0.00 entity recall (-0.06..+0.06), as little as it adds F1.
-- Rejection sampling and GRPO, which look +0.001 on F1, lose entities (0.607 and 0.590 against 0.643): training on the
-  metric makes answers closer in style, not more factual.
-- Typical misses are real errors BERTScore hardly sees: the answer says Palmyra, Syria where the gold has the Amman
-  Citadel in Jordan, or the flag of Sudan where the gold has Yemen.
-
-Limits: with about 100 scored examples a difference below 0.05 is noise, and the small spaCy model mislabels some names
-(a name tagged as a person) and misses concepts without capital letters. Matching is by words, so a synonym or another
-spelling counts as a miss. For a stronger check, run it on the full `dev` (2,000 items).
 
 ### Task 1: Spoken VQA
 
-#### Dev
+#### Systems
 
-| System | BERTScore-F1 | WER |
-|---|---:|---:|
-| **Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (final Task 2 system)** | **0.8596** | 0.0092 |
-| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7912 | 0.0092 (0.0069 on all 1000) |
-| Cascade: the same, on all 1000 dev items | 0.7930 | 0.0069 |
-| Cascade: the same, audio with white noise at 10 dB SNR | 0.7903 | 0.0217 |
-| Cascade: the same, speech 10% faster | 0.7910 | 0.0095 |
-| Cascade: Whisper large-v3-turbo + Qwen3-VL-8B-Instruct, `gold_style_v1` | 0.7856 | 0.0092 |
-| End-to-end: official Qwen2.5-Omni-3B baseline (4-bit) | 0.7382 | - |
-| End-to-end: the same answers cut at the first newline (our post-processing) | 0.7547 | - |
-| End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, official instruction | 0.7382 | - |
-| End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, `gold_style_v1` instruction | 0.7433 | - |
+The same systems behind the speech recognition: Whisper large-v3-turbo, then the VLM answers the transcript.
 
-#### Devtest (EvalAI leaderboard)
+| ID | System | Prompt | Dev F1 | Devtest F1 | WER |
+|---|---|---|---:|---:|---:|
+| S0 | Qwen2.5-Omni-3B end-to-end, 4-bit: the **organizers' baseline** | official | 0.7382 | - | - |
+| S2 + Whisper | cascade: Whisper + S2 | gold_style_v1 | 0.7912 | 0.7936 | 0.0092 |
+| **S5 + Whisper** | **cascade: Whisper + S5: the final system** | rag_v1 | **0.8596** | **0.8582** | 0.0092 |
 
-Scored by the organizers on EvalAI (hidden answers, all 1000 items). Each Task 2 row is the system above it with
-the text question, for comparison.
+Also tried, with no gain (dev F1, against 0.7912 for the S2 cascade):
 
-| System | BERTScore-F1 | BLEU | ROUGE-L | WER |
-|---|---:|---:|---:|---:|
-| **Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (final)** | **0.8582** | 31.72 | 0.513 | 0.0080 |
-| Task 2 (text question): the same system | 0.8594 | 32.26 | 0.517 | - |
-| Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7936 | 15.95 | 0.329 | 0.0080 |
-| Task 2 (text question): Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7947 | 16.10 | 0.330 | - |
+- Qwen3-VL-8B in the cascade (0.7856).
+- The end-to-end model with our prompt (0.7433), and with its answers cut at the first newline (0.7547).
+- Audio with white noise at 10 dB SNR (0.7903) and speech 10% faster (0.7910), as robustness checks.
+
+#### What Task 1 showed
+
+- ASR is not the bottleneck: WER is 0.9% on dev, and the cascade is 0.001 F1 below the text question on devtest.
+- With the same gold-style prompt the cascade beats the end-to-end model by +0.048.
+- The train and dev audio is synthetic and the test audio is real, so the numbers may not carry over.
+
+#### Leaderboard situation, Task 1 (EvalAI devtest, 17 entries, 2026-12-15)
+
+| Devtest | BERTScore-F1 | BLEU | ROUGE-L |
+|---|---:|---:|---:|
+| Top (rank 1) | 0.8824 | 36.93 | 0.557 |
+| Median of the 17 entries | 0.8620 | 33.34 | 0.523 |
+| **Ours (rank 10 of 17)** | **0.8582** | 31.72 | 0.513 |
+| Organizers' baseline (question copy, rank 17) | 0.7070 | 5.98 | 0.247 |
 
 #### ASR models on `dev`
 
@@ -283,22 +206,9 @@ the text question, for comparison.
 | medium.en | 769M | 0.70% | 92.3% | 16 |
 | **large-v3-turbo** (used in the cascade) | 809M | **0.69%** | **92.3%** | **15** |
 
-### Plan
-
-```mermaid
-flowchart LR
-    A("Zero-shot<br/>baselines") --> B("Prompting<br/>and few-shot") --> C("LoRA fine-tuning<br/>on train") --> D("Retrieval in<br/>prompt and training") --> E("MBR, rejection sampling,<br/>GRPO: no reliable gain") --> F("Final configs<br/>and test submission")
-
-    classDef step fill:#F7F7F7,color:#000,stroke-width:0
-    class A,B,C,D,E,F step
-```
-
-For Spoken VQA, the train and dev audio is synthetic while the test audio is real, so later work includes audio augmentation (noise, speed, reverb) and testing on our own recordings.
-
 ## Quick start
 
-Needs Python 3.11 or 3.12 (`brew install python@3.12` on a Mac): faster-whisper depends on onnxruntime, which
-has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup PYTHON=python3.11` for 3.11).
+Needs Python 3.12.
 
 1. Clone the repo:
 
@@ -307,360 +217,109 @@ has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup P
    cd mmculture-qa
    ```
 
-2. Create `.venv` with requirements, dev tools, pre-commit hooks and `.env` (copied from `.env.example`):
+2. Create `.venv` with requirements, dev tools, hooks and `.env` (copied from `.env.example`, which explains each variable):
 
    ```bash
    make setup
    ```
 
-3. Put your Hugging Face read token into `HF_TOKEN` in `.env`, then activate the venv (again in every new terminal;
-   after that `python` is the venv's 3.12):
-
-   ```bash
-   source .venv/bin/activate
-   ```
-
-4. Download the data into [`data/`](data/) (needs `HF_TOKEN`; add `--task qa` for Task 2 only, without audio):
+3. Download the data into [`data/`](data/) (requires `HF_TOKEN`):
 
    ```bash
    python scripts/download_data.py dev devtest train
    ```
 
-5. Run the unit tests (no data needed):
+4. Download the runs from the Hub:
 
    ```bash
-   make test
+   python scripts/hub_sync.py pull "preds/t2_text_dev_*"
    ```
 
-6. Download dev and score `preds/t2_text_dev_en_*.jsonl` into [`results/`](results/):
+5. Score them into [`results/`](results/):
 
    ```bash
    make reproduce
    ```
 
-7. Browse the scored dev preds side by side (Streamlit):
+6. Open the viewer at http://localhost:8501 ([Demo](#demo)):
 
    ```bash
    make viewer
    ```
 
-Predictions are generated on Kaggle (see Running models) and are not in the repo, so `make reproduce` scores the
-preds files you have locally. To score one file:
+   **Browse runs** shows the scored runs example by example. **Chat** asks the model, with the final adapter if you pull it:
 
-```bash
-make reproduce PREDS=preds/<file>.jsonl
-```
+   ```bash
+   python scripts/hub_sync.py pull-adapter lora_rag_r16_n4000
+   ```
+
+   The sidebar lists what this machine lacks (data, runs, scores, adapters) and downloads it with one button.
 
 ## Repository structure
 
 ```
 mmculture-qa/
-├── src/mmcqa/                # the package (pip install -e .), imported as mmcqa.*
-│   ├── common/               #   used by both tasks
-│   │   ├── data.py           #     paths, load_split(), jsonl helpers, data checks, run meta
-│   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
-│   │   └── hub.py            #     preds/, asr/, index/ and LoRA adapters on the Hugging Face Hub
-│   ├── t2_text/              #   Task 2, Textual VQA
-│   │   ├── entity_recall.py  #     entity recall: cultural entities of the gold answer named in the answer (spaCy NER)
-│   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1, rag_v1, rag_length_v1, rag_wiki_v1
-│   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
-│   │   ├── rag.py            #     nearest train rows by image (SigLIP 2) + question: rag_* prompts
-│   │   ├── knowledge.py      #     Wikipedia summaries of entities closest to the image: rag_wiki_v1
-│   │   ├── lora.py           #     LoRA setup and the answer-only-loss collator for train_lora.py
-│   │   ├── selftrain.py      #     rows, targets and advantages for rejection sampling and GRPO
-│   │   ├── grpo.py           #     GRPO: sample a group of answers, log-probability of one
-│   │   ├── missing.py        #     what the viewer lacks on this machine, one download for all of it
-│   │   ├── viewer.py         #     gold + answers + per-example F1 of several runs, for app/
-│   │   └── vlm.py            #     load_vlm(), answer_vlm(): shared with the Task 1 cascade
-│   └── t1_speech/            #   Task 1, Spoken VQA
-│       └── speech.py         #     ASR backends, WER, cascade inputs, speech vs text analysis
-├── scripts/                  # command-line entry points
-│   ├── download_data.py      #   Hugging Face → data/
-│   ├── hub_sync.py           #   push/pull run outputs and adapters to/from our public HF repos
-│   ├── run_vlm.py            #   Task 2: VLM on a split → preds/ (Kaggle); --adapter for a fine-tuned one
-│   ├── train_lora.py         #   Task 2: LoRA fine-tuning on train → models/<name>/ (Kaggle)
-│   ├── run_rejection_sampling.py  # Task 2: best-of-k own answers per unseen train question → targets
-│   ├── train_grpo.py         #   Task 2: GRPO with BERTScore F1 as the reward → models/<name>/
-│   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
-│   ├── build_wiki_kb.py      #   Task 2: Wikipedia knowledge base for rag_wiki_v1 → index/ (Kaggle)
-│   ├── entity_recall.py      #   Task 2: entity recall of dev runs → results/t2_text/*.entity.json
-│   ├── run_asr.py            #   Task 1: Whisper → asr/
-│   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
-│   └── make_submission.py    #   preds → prediction.zip + official format check
-├── app/streamlit_app.py      # Task 2 predictions viewer (make viewer)
-├── notebooks/                # 0* shared, 1* Task 1, 2* Task 2
-│   ├── 00_EDA.ipynb
-│   ├── 10_asr_whisper.ipynb
-│   ├── 11_cascade.ipynb
-│   ├── 12_speech_vs_text.ipynb
-│   ├── 20_baselines.ipynb    #   zero-shot baselines, scoring
-│   ├── 21_error_analysis.ipynb  # F1 by question type, length
-│   ├── 22_devtest_submission.ipynb  # best system on devtest, EvalAI upload
-│   ├── 23_fewshot_length.ipynb  # few-shot and answer-length prompts
-│   ├── 24_lora_train.ipynb   #   LoRA fine-tuning on train, then dev answers with the adapter
-│   ├── 25_rag.ipynb          #   retrieval by image + question and Wikipedia background, base and LoRA
-│   ├── 26_lora_rag_train.ipynb  # LoRA trained with the rag_v1 prompt
-│   ├── 27_mbr.ipynb          #   MBR: best of several sampled answers, LoRA, dev
-│   ├── 28_rejection_sampling.ipynb  # train the retrieval LoRA on its own best answers
-│   └── 29_grpo.ipynb         #   GRPO on the retrieval LoRA, reward = BERTScore F1
-├── utils/                    # organizers' code, unchanged: official_scorer/, format_checker/
-├── tests/                    # pytest: data loading, WER, submission format, no copied code
-├── results/                  # metrics per run, one folder per task (see results/README.md), experiments.md
-├── docs/                     # proposal/, slides/, poster/, hub.md (where runs are saved)
-├── data/README.md            # data card (the data itself is gitignored)
-├── models/README.md          # where fine-tuned weights go (Hugging Face Hub)
-├── requirements.txt          # runtime
-├── requirements-dev.txt      # ruff, pytest, pre-commit
-├── pyproject.toml            # package, ruff and pytest settings
-├── Makefile                  # setup, reproduce, lint, test
-├── .github/workflows/lint.yml
-├── LICENSE, CITATION.cff
-├── .env.example
+├── src/mmcqa/            # the package: common/ (both tasks), t1_speech/, t2_text/
+├── scripts/              # command-line entry points: data, runs, training, scoring, submission
+├── notebooks/            # 0* shared, 1* Task 1, 2* Task 2
+├── app/                  # Streamlit viewer and chat (make viewer)
+├── tests/                # pytest, no data or GPU needed
+├── results/              # metrics per run (results/README.md) and experiments.md
+├── docs/                 # proposal, slides, poster, approach diagram, hub.md
+├── utils/                # organizers' code, unchanged
+├── data/README.md        # data card (the data itself is gitignored)
+├── models/README.md      # where the adapters are (Hugging Face Hub)
+├── requirements.txt, requirements-dev.txt, pyproject.toml, Makefile
+├── .github/workflows/lint.yml, .env.example, LICENSE, CITATION.cff
 │
 │   local, gitignored:
-├── data/                     # dataset (except data/README.md)
-├── asr/                      # ASR transcripts
-├── preds/                    # model answers
-├── index/                    # image embeddings for retrieval
-└── submissions/              # prediction.zip
+└── data/, asr/, preds/, index/, models/, submissions/
 ```
-
-## Usage
-
-### Setup
-
-Without `make`, step by step. Clone the repo:
-
-```bash
-git clone https://github.com/mohinska/mmculture-qa.git
-cd mmculture-qa
-```
-
-Create and activate the venv (Python 3.11 or 3.12):
-
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the requirements and the `mmcqa` package from [`src/`](src/) (editable):
-
-```bash
-pip install -r requirements.txt
-pip install -e .
-```
-
-Create `.env` and fill it in (see the table below):
-
-```bash
-cp .env.example .env
-```
-
-Run `source .venv/bin/activate` again in every new terminal (or select `.venv` as the Jupyter kernel). Without it,
-`python` is not found or is the system one.
-
-| `.env` variable | Meaning |
-|---|---|
-| `HF_TOKEN` | Hugging Face token ([settings/tokens](https://huggingface.co/settings/tokens)); write access to upload runs |
-| `MMCQA_ROOT` | folder that contains [`data/`](data/). Empty = repo folder |
-| `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
-| `HF_RUNS_REPO_TASK1`, `HF_RUNS_REPO_TASK2` | the runs repos on the Hub, one per task, e.g. `<HF user>/mmcqa-runs` ([docs/hub.md](docs/hub.md)); `push` sends each file to the repo of its task, `pull` reads from both. Empty = no sync. On Kaggle and Colab add `HF_RUNS_REPO` (one repo for both tasks) in Secrets |
-
-Download data. Everything (train, dev, devtest, both tasks):
-
-```bash
-python scripts/download_data.py train dev devtest
-```
-
-Task 2 only (no audio):
-
-```bash
-python scripts/download_data.py train dev devtest --task qa
-```
-
-Full syntax:
-
-```text
-python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] [--list]
-```
-
-| Argument | Values | Default | Meaning |
-|---|---|---|---|
-| `SPLITS` | `train`, `dev`, `devtest` (one or more) | `dev` | which splits to download |
-| `--task` | `qa` | `all` | Task 2: qa jsonl + images |
-| | `sqa` | | Task 1: sqa jsonl + images + audio (+ qa jsonl as WER reference) |
-| | `all` | | both tasks |
-| `--no-media` | | off | jsonl only, skip image / audio zips |
-| `--list` | | off | only list files in the dataset repo, download nothing |
-
-### Running models
-
-Generation runs on Kaggle. Every run is saved on the Hugging Face Hub, not in git: the notebooks push
-their preds and adapters to their own Hub repos with [`scripts/hub_sync.py`](scripts/hub_sync.py), and `python scripts/hub_sync.py pull` brings
-them to `preds/` locally ([docs/hub.md](docs/hub.md)).
-
-Import [`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb) (Task 2) or [`notebooks/11_cascade.ipynb`](notebooks/11_cascade.ipynb) (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
-
-The commands below use the dev subset of 200 items (`--split dev --n 200`); change `<...>` before running.
-
-**Task 2, zero-shot or few-shot** ([`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb)):
-
-```bash
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id gold_style_v1 --split dev --n 200
-```
-
-**Task 2, LoRA** ([`notebooks/24_lora_train.ipynb`](notebooks/24_lora_train.ipynb)). Train the adapter:
-
-```bash
-python scripts/train_lora.py --name <name> --n 4000
-```
-
-Then answer with it:
-
-```bash
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split dev --n 200
-```
-
-**Task 2, retrieval by image** ([`notebooks/25_rag.ipynb`](notebooks/25_rag.ipynb)). Build the image index once:
-
-```bash
-python scripts/build_image_index.py --splits train dev devtest
-```
-
-Then use a `rag_*` prompt:
-
-```bash
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_v1 --split dev --n 200
-```
-
-**Task 2, Wikipedia background** (needs Internet). Build the knowledge base once:
-
-```bash
-python scripts/build_wiki_kb.py
-```
-
-Then use `rag_wiki_v1`:
-
-```bash
-python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id rag_wiki_v1 --split dev --n 200
-```
-
-**Task 1, ASR:**
-
-```bash
-python scripts/run_asr.py --model <asr-model> --split dev --n 200
-```
-
-**Task 1, cascade:**
-
-```bash
-python scripts/run_cascade.py --model <hf-id> --prompt-id gold_style_v1 --split dev --n 200
-```
-
-Prompts other than `plain` and `gold_style_v1` need the train jsonl:
-
-```bash
-python scripts/download_data.py train --task qa --no-media
-```
-
-Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain` | `gold_style_v1` | `length_v1` | `fewshot_v1` | `fewshot_length_v1` | `rag_v1` | `rag_length_v1` | `rag_wiki_v1`; `official` only for Qwen2.5-Omni; all but `plain` and `gold_style_v1` need the train jsonl, `rag_*` also the image index, `rag_wiki_v1` also `build_wiki_kb.py`), `--split`, `--n` (default 200, `0` = all), `--dtype`, `--load-4bit`; `run_cascade.py` adds `--asr`, `run_asr.py` takes `--backend`.
-
-### Scoring
-
-Scoring runs locally, in its own venv, apart from the VLM stack. Use the venv from Setup.
-
-Score one preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see [`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb), section Scoring):
-
-```bash
-make reproduce PREDS=preds/<file>.jsonl
-```
-
-All `t2_text` dev preds files at once:
-
-```bash
-make reproduce
-```
-
-Entity recall of every Task 2 dev run (needs spaCy, `pip install -r requirements.txt`):
-
-```bash
-python scripts/entity_recall.py
-```
-
-### Submitting
-
-1. Run the model on the split to submit (devtest or test) with `--n 0` (all items), see Running models.
-2. Write `submissions/<name>/prediction.zip` and run the official format checker:
-
-   ```bash
-   python scripts/make_submission.py --preds preds/<file>.jsonl
-   ```
-
-### Outputs
-
-| File | What it is |
-|---|---|
-| `preds/*.jsonl` | answers, one official submission row per line: `{"id", "answer", "lang"}`. Task, split, model and prompt are in the file name only. |
-| `preds/*.meta.json` | run settings: model id, prompt id, max_new_tokens, dtype, 4-bit, git commit, date. Copied into the result as `run` |
-| `preds/*.scores.jsonl` | per-example official BERTScore: `id, p, r, f1` |
-| `results/<task>/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
-| `results/t2_text/*.entity.json` | entity recall of the run (strict, lenient) and the NER settings |
-
-**Intel Mac.** PyTorch has no wheel newer than 2.2.2 for macOS x86_64, so [`requirements.txt`](requirements.txt) picks `torch==2.2.2`,
-`torchvision==0.17.2` and `numpy<2` there (environment markers: `pip install -r requirements.txt` chooses by itself, Python
-3.12 at most). The viewer's Browse page works unchanged. The Chat page runs the model on the CPU (slow) and shows answers
-without BERTScore F1, because transformers loads the scorer's `.bin` checkpoint only with torch >= 2.6; scoring runs
-(`make reproduce`) need an Apple Silicon Mac, Kaggle or Colab. Untested on a real Intel Mac (the packages resolve for it).
 
 ## Reproducibility
 
-- **Seed:** dev subsets come from `load_split(..., n=200, seed=0)` over sorted ids, so Task 1 and Task 2 score the same
-  200 items. Generation is greedy (`do_sample=False`, Whisper `num_beams=1`), so reruns give the same answers on the same hardware.
-- **Scoring:** the organizers' scorer is vendored unchanged in [`utils/official_scorer/`](utils/official_scorer/); the BERTScore model
-  (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
-  in [`requirements.txt`](requirements.txt) to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
-- **Environments:** generation and training on Kaggle (Linux) and Colab; scoring, analysis and the viewer on
-  macOS (Apple Silicon; the viewer also runs on an Intel Mac, see below). Python 3.12 locally and in CI, 3.13 on Kaggle and Colab.
-- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle: 15 min (4.5 s per item). LoRA training on 4,000 rows: 0.77 h on Colab. MBR over 9 candidates
-  for 200 items: 53 min. Scoring 200 answers with the official scorer: seconds on a Mac CPU.
-- **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
-  train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
-  `results/<task>/*.json`.
+- **Seed:** dev subsets use `load_split(..., n=200, seed=0)`; generation is greedy, so reruns give the same answers.
+- **Versions:** Python 3.12, packages pinned in [`requirements.txt`](requirements.txt); the official scorer is vendored in
+  [`utils/official_scorer/`](utils/official_scorer/), its BERTScore model is pinned to a Hub revision.
+- **OS tested on:** Kaggle and Colab (Linux) for generation, macOS for scoring; CI lints on Ubuntu.
+  The viewer also runs on an Intel Mac (torch 2.2.2): Chat answers on the CPU without BERTScore F1.
+- **Runtime:** 200 dev items on Kaggle 15 min, LoRA on 4,000 rows 0.77 h, scoring seconds on a Mac CPU.
+- **Known limitations:** 200 dev items and one seed, so differences under ~0.005 F1 are noise; test audio is real, train
+  and dev audio is synthetic.
 
 ## Development
 
-Lint, the same check CI runs ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)):
+Lint, what CI runs:
 
 ```bash
 make lint
 ```
 
-Auto-fix lint and formatting:
+Auto-fix formatting:
 
 ```bash
 ruff check --fix . && ruff format .
 ```
 
-Tests ([`tests/`](tests/): data loading, WER, submission format, no copied code):
+Tests ([`tests/`](tests/)):
 
 ```bash
 make test
 ```
 
-`make setup` installs pre-commit hooks that run the same checks on every commit.
+Pre-commit hooks (installed by `make setup`) run the same checks on every commit.
 
 ## AI usage
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
-| Claude (Claude Code) | coding assistant for code in [`src/mmcqa/`](src/mmcqa/), [`scripts/`](scripts/), [`notebooks/`](notebooks/) and [`app/`](app/) | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
-| Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
+| Claude (Claude Code) | code in [`src/mmcqa/`](src/mmcqa/), [`scripts/`](scripts/), [`notebooks/`](notebooks/) and [`app/`](app/) | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
+| Claude (Claude Code) | drafts of the README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
 
-**What we didn't delegate:** the choice of models, prompts and fine-tuning settings, and the selected configuration (from
-the dev numbers); which experiments to run and when to stop; conduting error analysis and deciding what follows from it
-(for example, dropping Wikipedia entity retrieval once the analysis showed that the loss is in the wording and the
-specificity of answers, not in recognising the place); the submissions to EvalAI; and what the report says. Claude wrote and refactored code and drafted text; we read, ran and
-corrected it. The authors ran all experiments and are responsible for the results and the submission.
+**What we didn't delegate:** the choice of models, prompts and fine-tuning settings, from the dev numbers; which
+experiments to run and when to stop; the error analysis and what follows from it; the submissions to EvalAI; and what the
+report says. Claude wrote and refactored code and drafted text; we read, ran and corrected it, and we are responsible
+for the results.
 
 ## Contribution statement
 
@@ -684,6 +343,8 @@ Cite this repo with [`CITATION.cff`](CITATION.cff). Cite the data as the organiz
 
 ## Acknowledgments
 
-The SemEval-2027 Task 6 organizers (QCRI) for the data, the official scorer and the baseline. Repository layout
-follows [`ucu-ai-course/project-template`](https://github.com/ucu-ai-course/project-template). Thanks to the course
-instructors and our mentor for feedback.
+- The SemEval-2027 Task 6 organizers (QCRI) for the data, the official scorer and the baseline.
+- The authors of the open models we build on: Qwen3-VL and Qwen2.5-Omni (Qwen), Whisper (OpenAI), Gemma 3 and SigLIP 2
+  (Google).
+- Hugging Face for the Hub, `transformers` and `peft`; spaCy for the entity recognition; Kaggle and Colab for the GPUs.
+- [`ucu-ai-course/project-template`](https://github.com/ucu-ai-course/project-template) for the repository layout.
