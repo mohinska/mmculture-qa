@@ -1,8 +1,7 @@
 # Experiment log
 
-Every run. Numbers are from `results/<task>/*.json` (official scorer, BERTScore F1 with the
-leaderboard model). Dev runs use the same 200-item subset (`n=200, seed=0`) unless `n` says otherwise.
-New run = new row and a new results file; nothing is overwritten.
+Every run, scored with the official scorer (BERTScore F1). Dev runs use the same 200-item subset (`n=200, seed=0`)
+unless `n` says otherwise.
 
 ## Task 2: Textual VQA
 
@@ -27,10 +26,10 @@ New run = new row and a new results file; nothing is overwritten.
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `rag_wiki_v1` | 200 | 0.8490 | 31.12 | 0.479 | rejected: -0.008 against the same adapter without retrieval |
 | Qwen3-VL-4B-Instruct + LoRA `lora_r16_n10000`, `gold_style_v1`, MBR over 9 candidates | 200 | **0.8622** | 32.11 | 0.514 | +0.005 over greedy (0.8573), 0.0001 below the 0.8623 bar; best on n=200 |
 | Qwen3-VL-4B-Instruct + LoRA `lora_rag_r16_n4000`, `rag_v1` (trained and answered with retrieval) | 200 | 0.8611 | 33.24 | 0.516 | best greedy: +0.004 over the LoRA without retrieval (paired 95% CI -0.002..+0.010, 88 wins / 97 losses: not significant), 0.0011 below MBR8 and 0.0012 below the 0.8623 bar |
-| Qwen3-VL-4B-Instruct + LoRA `lora_rag_rs_r16_n4000`, `rag_v1` (rejection sampling on `lora_rag_r16_n4000`) | 200 | 0.8619 | 32.69 | 0.519 | rejected: +0.0008 over its start (paired 95% CI -0.003..+0.005, 72 wins / 62 losses / 66 equal: noise); 580 of 1000 unseen questions had a candidate with F1 >= 0.88, 2.3 h sampling + 0.36 h training on a T4 (`notebooks/28_rejection_sampling.ipynb`) |
-| Qwen3-VL-4B-Instruct + LoRA `lora_rag_grpo_r16_n4000`, `rag_v1` (GRPO on `lora_rag_r16_n4000`, reward = BERTScore F1) | 200 | 0.8627 | 33.25 | 0.514 | rejected: +0.0016 over its start (paired 95% CI -0.003..+0.006, 95 wins / 74 losses / 31 equal: noise); 105 of 150 steps in 4 h (2.3 min per step on a T4), held-out F1 0.8557 -> 0.8607 at step 40, then 0.8579 / 0.8585 (`notebooks/29_grpo.ipynb`) |
+| Qwen3-VL-4B-Instruct + LoRA `lora_rag_rs_r16_n4000`, `rag_v1` (rejection sampling on `lora_rag_r16_n4000`) | 200 | 0.8619 | 32.69 | 0.519 | rejected: +0.0008 over its start (paired 95% CI -0.003..+0.005, 72 wins / 62 losses / 66 equal: noise); 580 of 1000 unseen questions had a candidate with F1 >= 0.88, 2.3 h sampling + 0.36 h training (`notebooks/28_rejection_sampling.ipynb`) |
+| Qwen3-VL-4B-Instruct + LoRA `lora_rag_grpo_r16_n4000`, `rag_v1` (GRPO on `lora_rag_r16_n4000`, reward = BERTScore F1) | 200 | 0.8627 | 33.25 | 0.514 | rejected: +0.0016 over its start (paired 95% CI -0.003..+0.006, 95 wins / 74 losses / 31 equal: noise); 105 of 150 steps in 4 h (2.3 min per step), held-out F1 0.8557 -> 0.8607 at step 40, then 0.8579 / 0.8585 (`notebooks/29_grpo.ipynb`) |
 
-All runs: Kaggle T4 x2, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
+All runs: Kaggle, greedy, float16 unless noted, on the `src/mmcqa` code: baselines in `notebooks/20_baselines.ipynb`,
 the `length_v1` and `fewshot*` prompts in `notebooks/23_fewshot_length.ipynb`. `length_v1` asks for about N words, N = median
 gold length of the 10 most similar train questions (TF-IDF over the question); `fewshot_v1` adds the 3 most similar train
 questions with their gold answers as text (no images); `fewshot_length_v1` does both.

@@ -11,9 +11,9 @@ Our system for [SemEval-2027 Task 6: MMCultureQA](https://mmcultureqa-semeval27.
 make viewer
 ```
 
-A Streamlit app (`app/streamlit_app.py`) to look at the dataset and at how the models answer: **Browse runs** shows dev
-examples with the answers of several runs and their BERTScore F1, **Chat** asks a model about a dev image or your own
-(Task 1 with a spoken question). Whatever is missing on your machine can be downloaded from the sidebar (docs/hub.md).
+A Streamlit app ([`app/streamlit_app.py`](app/streamlit_app.py)) to look at the dataset and chat with models:
+- **Browse runs** shows dev examples with the answers of several runs and their BERTScore F1
+- **Chat** asks a model about a dev image or your own
 
 ![The viewer: Browse runs and Chat for Task 1 and Task 2](results/demo/demo.gif)
 
@@ -60,8 +60,8 @@ Source: [QCRI/MMCQA-SemEval27](https://huggingface.co/datasets/QCRI/MMCQA-SemEva
 |---|---:|---|---|
 | train | 10,000 | synthetic (TTS) | yes |
 | dev | 1,000 | synthetic (TTS) | yes |
-| devtest | 1,000 | synthetic (TTS) | no (answers are hidden, score by uploading) |
-| test | released 10.01.2027 | real recordings | no |
+| devtest | 1,000 | synthetic (TTS) | no (hidden) |
+| test | not yet released  | real recordings | no |
 
 Each example is one JSON line:
 
@@ -69,8 +69,8 @@ Each example is one JSON line:
 |---|---|
 | `id` | SHA-256 of the image |
 | `image` | path to the image, `images/<id>.jpg` |
-| `question` | question text (Task 2) |
-| `audio` | path to the spoken question (Task 1, replaces `question`) |
+| `question` | question text (`Task 2`) |
+| `audio` | path to the spoken question (`Task 1`) |
 | `answer` | gold answer (absent in devtest and test) |
 
 Example (`qa/mena/dev_en.jsonl`):
@@ -82,7 +82,7 @@ Example (`qa/mena/dev_en.jsonl`):
  "answer": "Lanterns like these often symbolize hospitality and are commonly used in traditional marketplaces for decoration and lighting, creating a warm and inviting atmosphere. They are particularly prevalent in Middle Eastern and North African cultures."}
 ```
 
-Gold answers are often a full sentence or two (median 24 words on dev), not a single word. That matters for BERTScore and for how we prompt. Details: `notebooks/00_EDA.ipynb`.
+Gold answers are often a full sentence or two (median 24 words on dev), not a single word. That matters for BERTScore and for how we prompt. Details: [`notebooks/00_EDA.ipynb`](notebooks/00_EDA.ipynb).
 
 Layout after `download_data.py`:
 
@@ -97,40 +97,7 @@ data/
 
 ## Approach
 
-```mermaid
-flowchart LR
-    SQA("Task 1: Spoken VQA<br/>image + audio question")
-    QA("Task 2: Textual VQA<br/>image + text question")
-    ASR("ASR<br/>Whisper")
-    TR("transcript")
-    VLM("VLM")
-    E2E("audio-capable<br/>multimodal model")
-    A1("Cascade<br/>answer")
-    A2("Text<br/>answer")
-    A3("End-to-end<br/>answer")
-    EV("BERTScore F1")
-    WER("WER")
-
-    SQA -->|audio| ASR --> TR --> VLM
-    SQA -->|image| VLM
-    QA --> VLM
-    VLM --> A1
-    VLM --> A2
-    SQA -->|image + audio| E2E --> A3
-    A1 --> EV
-    A2 --> EV
-    A3 --> EV
-    ASR -.->|vs text question| WER
-
-    classDef t1 fill:#C2175B,color:#fff,stroke-width:0
-    classDef t2 fill:#007AFF,color:#fff,stroke-width:0
-    classDef mid fill:#989898,color:#fff,stroke-width:0
-    classDef metric fill:#F7F7F7,color:#000,stroke-width:0
-    class SQA t1
-    class QA t2
-    class ASR,TR,VLM,E2E,A1,A2,A3 mid
-    class EV,WER metric
-```
+![Approach: Task 1 and Task 2 pipelines](docs/approach.svg)
 
 Task 1 is solved in two ways, so we can compare them:
 
@@ -143,7 +110,7 @@ Comparing either one with Task 2 on the same examples shows how much is lost to 
 
 ### Candidates
 
-All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B and 8B** differ only in size and **Gemma 3 4B** is a different family of the same size as the 4B, so the comparison separates the effect of size from the effect of the model family. **Whisper large-v3-turbo** was the most accurate ASR we tried, and **Qwen2.5-Omni** is the open model that takes audio directly (the end-to-end setup) and the one used by the official baseline.
+All candidates are open-weight models: **Qwen3-VL 4B and 8B** differ only in size and **Gemma 3 4B** is a different family of the same size as the 4B, so the comparison separates the effect of size from the effect of the model family. **Whisper large-v3-turbo** was the most accurate ASR we tried, and **Qwen2.5-Omni** is the open model that takes audio directly (the end-to-end setup) and the one used by the official baseline.
 
 | Component | Candidates |
 |---|---|
@@ -154,33 +121,28 @@ All candidates are open-weight models that fit on a Kaggle T4 x2: **Qwen3-VL 4B 
 
 ## Results
 
-Numbers below come from `results/<task>/*.json` (official scorer). Most runs use the fixed dev subset
-`n=200, seed=0`; the Task 2 official baseline row is on all 1000. The **official baseline** (Qwen2.5-Omni-3B) is the bar
-to beat. The **final** Task 2 system is Qwen3-VL-4B-Instruct with the LoRA adapter `lora_rag_r16_n4000` (trained on 4,000
-train rows with retrieved similar train rows in the prompt) and the `rag_v1` prompt: dev 0.8611, devtest 0.8594. The plain
-LoRA `lora_r16_n4000` with `gold_style_v1` is the main adapter without retrieval. MBR and the two self-training runs are in
-the table; none of them is a reliable gain. The Task 1 cascade uses the same base model with `gold_style_v1`.
-Every run: [`results/experiments.md`](results/experiments.md).
+The final Task 2 system is S5: Qwen3-VL-4B-Instruct with the LoRA adapter `lora_rag_r16_n4000` (trained on 4,000 train rows
+with retrieved similar train rows in the prompt) and the `rag_v1` prompt, dev 0.8611 and devtest 0.8594 (rank 24 of 42). The
+final Task 1 system is the cascade with the same model, devtest 0.8582. Every run: [`results/experiments.md`](results/experiments.md).
 
-Weights and runs are public on the Hugging Face Hub (`docs/hub.md`): the adapters
+Weights and runs are public on the Hugging Face Hub ([`docs/hub.md`](docs/hub.md)): the adapters
 [`mohinska/mmcqa-lora_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_r16_n4000) and
 [`mohinska/mmcqa-lora_rag_r16_n4000`](https://huggingface.co/mohinska/mmcqa-lora_rag_r16_n4000) (the final one), the two
-self-training adapters `mmcqa-lora_rag_rs_r16_n4000` and `mmcqa-lora_rag_grpo_r16_n4000` (no gain, kept for the record), and
+self-training adapters `mmcqa-lora_rag_rs_r16_n4000` and `mmcqa-lora_rag_grpo_r16_n4000` (no gain), and
 the Task 2 runs [`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska/mmcqa-runs). The notebooks that made them:
 [24 LoRA](notebooks/24_lora_train.ipynb), [25 retrieval](notebooks/25_rag.ipynb),
 [26 LoRA with retrieval](notebooks/26_lora_rag_train.ipynb), [27 MBR](notebooks/27_mbr.ipynb),
 [28 rejection sampling](notebooks/28_rejection_sampling.ipynb), [29 GRPO](notebooks/29_grpo.ipynb),
 [22 devtest submission](notebooks/22_devtest_submission.ipynb).
 
-### Systems compared (the list used everywhere)
+### Systems compared
 
-The README, the slides and the poster show these six systems, with these names and IDs, and nothing else. Every other
-run is in the full list below and in [`results/experiments.md`](results/experiments.md). Each system adds one thing to
-the one before it; the weights and prompts are in [`models/README.md`](models/README.md).
+Each system adds one thing to the one before it. Every other run is in the full list below and in
+[`results/experiments.md`](results/experiments.md); the weights and prompts are in [`models/README.md`](models/README.md).
 
 | ID | System | Prompt | Dev F1 | Devtest F1 | Entity recall |
 |---|---|---|---:|---:|---:|
-| S0 | Qwen2.5-Omni-3B, 4-bit: the organizers' baseline (not our model) | official | 0.7396 (n=1000) | - | 0.384 (n=1000) |
+| S0 | Qwen2.5-Omni-3B, 4-bit: the **organizers' baseline**  | official | 0.7396 (n=1000) | - | 0.384 (n=1000) |
 | S1 | Qwen3-VL-4B-Instruct, zero-shot | plain | 0.7328 | - | 0.599 |
 | S2 | S1 with the gold-style prompt | gold_style_v1 | 0.7914 | 0.7947 | 0.511 |
 | S3 | S2 with few-shot examples and a length target | fewshot_length_v1 | 0.8245 | - | 0.668 |
@@ -195,12 +157,14 @@ Task 1 uses the same systems behind the speech recognition (Whisper large-v3-tur
 | S2 + Whisper | cascade with S2 | 0.7912 | 0.7936 | 0.0092 |
 | **S5 + Whisper** | **cascade with S5: the final Task 1 system** | **0.8596** | **0.8582** | 0.0092 |
 
-Also tried, with no reliable gain (one line on a slide, never as a system): Qwen3-VL-8B (0.7881 with `gold_style_v1`,
+Also tried, with no reliable gain: Qwen3-VL-8B (0.7881 with `gold_style_v1`,
 twice the size of S2, no gain), Gemma 3 4B (0.7690), all 10,000 train rows instead of 4,000 (0.8573), MBR over 9 candidates
 (0.8622, +0.005 over greedy), rejection sampling (0.8619) and GRPO (0.8627 on dev, 0.8592 on devtest). Dev numbers are on
 the fixed 200-item subset (`n=200, seed=0`), devtest on all 1,000 items; a difference below 0.005 F1 on dev is noise.
 
-### Task 2: all runs on `dev` (full list)
+### Task 2: Textual VQA
+
+#### Dev: all runs (full list)
 
 The rows with an ID are the systems above. Entity recall (strict) is explained [below](#entity-recall-beyond-bertscore).
 
@@ -223,7 +187,7 @@ The rows with an ID are the systems above. Entity recall (strict) is explained [
 | | Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 | 0.501 |
 | S0 | Qwen2.5-Omni-3B (official baseline, n=1000) | official | 0.7396 | 9.67 | 0.251 | 0.384 |
 
-### Task 2 results on `devtest` (EvalAI leaderboard)
+#### Devtest (EvalAI leaderboard)
 
 Scored by the organizers on EvalAI (hidden answers, all 1000 items).
 
@@ -242,11 +206,11 @@ help, 8B <= 4B), and LoRA fine-tuning on 4,000 train rows adds another 0.03 by t
 final system (rank 24 of 42 on the devtest leaderboard) is 0.025 below the top (0.8839) and 0.12 above the official baseline on dev. Details and
 verdicts of every run: [`results/experiments.md`](results/experiments.md).
 
+#### Dev F1 by step
+
 ![Task 2: dev F1 of each step of our system](results/t2_text/t2_results.png)
 
-The figure is made by `python scripts/plot_t2_results.py` from `results/t2_text/`. Where the final system stands on the
-devtest leaderboard (EvalAI, 42 entries on 2026-12-14; all scores in `results/t2_text/devtest_leaderboard_2026-12-14.csv`,
-ranks only, no team names):
+#### Leaderboard situation, Task 2 (EvalAI devtest, 42 entries, 2026-12-14)
 
 | Devtest | BERTScore-F1 | BLEU | ROUGE-L |
 |---|---:|---:|---:|
@@ -256,7 +220,7 @@ ranks only, no team names):
 | Organizers' baseline (question copy, rank 41) | 0.7070 | 5.98 | 0.247 |
 | Lowest (rank 42) | 0.3373 | 0.00 | 0.000 |
 
-### Entity recall: beyond BERTScore
+#### Entity recall: beyond BERTScore
 
 BERTScore compares meaning, so an answer about the wrong landmark scores almost as high as the right one. Entity recall
 checks the facts: the cultural entities (places, landmarks, peoples, languages, events, organizations, persons) of the
@@ -282,7 +246,9 @@ Limits: with about 100 scored examples a difference below 0.05 is noise, and the
 (a name tagged as a person) and misses concepts without capital letters. Matching is by words, so a synonym or another
 spelling counts as a miss. For a stronger check, run it on the full `dev` (2,000 items).
 
-### Task 1 results on `dev`
+### Task 1: Spoken VQA
+
+#### Dev
 
 | System | BERTScore-F1 | WER |
 |---|---:|---:|
@@ -297,7 +263,7 @@ spelling counts as a miss. For a stronger check, run it on the full `dev` (2,000
 | End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, official instruction | 0.7382 | - |
 | End-to-end: Qwen2.5-Omni-3B (4-bit), our `run_e2e.py`, `gold_style_v1` instruction | 0.7433 | - |
 
-### Task 1 results on `devtest` (EvalAI leaderboard)
+#### Devtest (EvalAI leaderboard)
 
 Scored by the organizers on EvalAI (hidden answers, all 1000 items). Each Task 2 row is the system above it with
 the text question, for comparison.
@@ -309,15 +275,13 @@ the text question, for comparison.
 | Cascade: Whisper large-v3-turbo + Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7936 | 15.95 | 0.329 | 0.0080 |
 | Task 2 (text question): Qwen3-VL-4B-Instruct, `gold_style_v1` | 0.7947 | 16.10 | 0.330 | - |
 
-ASR models on `dev`
+#### ASR models on `dev`
 
 | Whisper model | Parameters | Corpus WER | Questions transcribed exactly | Questions with a lost name |
 |---|---:|---:|---:|---:|
 | small.en | 244M | 0.90% | 90.6% | 19 |
 | medium.en | 769M | 0.70% | 92.3% | 16 |
 | **large-v3-turbo** (used in the cascade) | 809M | **0.69%** | **92.3%** | **15** |
-
-_(to fill in: results figure, e.g. F1 by category or speech vs text by WER bin, from `results/`)_
 
 ### Plan
 
@@ -356,7 +320,7 @@ has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup P
    source .venv/bin/activate
    ```
 
-4. Download the data into `data/` (needs `HF_TOKEN`; add `--task qa` for Task 2 only, without audio):
+4. Download the data into [`data/`](data/) (needs `HF_TOKEN`; add `--task qa` for Task 2 only, without audio):
 
    ```bash
    python scripts/download_data.py dev devtest train
@@ -368,7 +332,7 @@ has no wheels for Python 3.15 yet. `make setup` uses `python3.12` (`make setup P
    make test
    ```
 
-6. Download dev and score `preds/t2_text_dev_en_*.jsonl` into `results/`:
+6. Download dev and score `preds/t2_text_dev_en_*.jsonl` into [`results/`](results/):
 
    ```bash
    make reproduce
@@ -479,7 +443,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the requirements and the `mmcqa` package from `src/` (editable):
+Install the requirements and the `mmcqa` package from [`src/`](src/) (editable):
 
 ```bash
 pip install -r requirements.txt
@@ -498,7 +462,7 @@ Run `source .venv/bin/activate` again in every new terminal (or select `.venv` a
 | `.env` variable | Meaning |
 |---|---|
 | `HF_TOKEN` | Hugging Face token ([settings/tokens](https://huggingface.co/settings/tokens)); write access to upload runs |
-| `MMCQA_ROOT` | folder that contains `data/`. Empty = repo folder |
+| `MMCQA_ROOT` | folder that contains [`data/`](data/). Empty = repo folder |
 | `MMCQA_OUT` | where `asr/` and `preds/` are written. Empty = same as `MMCQA_ROOT` |
 | `HF_RUNS_REPO_TASK1`, `HF_RUNS_REPO_TASK2` | the runs repos on the Hub, one per task, e.g. `<HF user>/mmcqa-runs` ([docs/hub.md](docs/hub.md)); `push` sends each file to the repo of its task, `pull` reads from both. Empty = no sync. On Kaggle and Colab add `HF_RUNS_REPO` (one repo for both tasks) in Secrets |
 
@@ -531,21 +495,21 @@ python scripts/download_data.py [SPLITS ...] [--task {qa,sqa,all}] [--no-media] 
 
 ### Running models
 
-Generation runs on Kaggle (GPU T4 x2). Every run is saved on the Hugging Face Hub, not in git: the notebooks push
-their preds and adapters to their own Hub repos with `scripts/hub_sync.py`, and `python scripts/hub_sync.py pull` brings
+Generation runs on Kaggle. Every run is saved on the Hugging Face Hub, not in git: the notebooks push
+their preds and adapters to their own Hub repos with [`scripts/hub_sync.py`](scripts/hub_sync.py), and `python scripts/hub_sync.py pull` brings
 them to `preds/` locally ([docs/hub.md](docs/hub.md)).
 
-Import `notebooks/20_baselines.ipynb` (Task 2) or `notebooks/11_cascade.ipynb` (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
+Import [`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb) (Task 2) or [`notebooks/11_cascade.ipynb`](notebooks/11_cascade.ipynb) (Task 1); they clone the repo, run `pip install -e .` (the package; Kaggle already has the heavy dependencies) and run:
 
 The commands below use the dev subset of 200 items (`--split dev --n 200`); change `<...>` before running.
 
-**Task 2, zero-shot or few-shot** (`notebooks/20_baselines.ipynb`):
+**Task 2, zero-shot or few-shot** ([`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb)):
 
 ```bash
 python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --prompt-id gold_style_v1 --split dev --n 200
 ```
 
-**Task 2, LoRA** (`notebooks/24_lora_train.ipynb`). Train the adapter:
+**Task 2, LoRA** ([`notebooks/24_lora_train.ipynb`](notebooks/24_lora_train.ipynb)). Train the adapter:
 
 ```bash
 python scripts/train_lora.py --name <name> --n 4000
@@ -557,7 +521,7 @@ Then answer with it:
 python scripts/run_vlm.py --model Qwen/Qwen3-VL-4B-Instruct --adapter <name> --split dev --n 200
 ```
 
-**Task 2, retrieval by image** (`notebooks/25_rag.ipynb`). Build the image index once:
+**Task 2, retrieval by image** ([`notebooks/25_rag.ipynb`](notebooks/25_rag.ipynb)). Build the image index once:
 
 ```bash
 python scripts/build_image_index.py --splits train dev devtest
@@ -605,7 +569,7 @@ Download `preds/`, then score locally. Options: `--model`, `--prompt-id` (`plain
 
 Scoring runs locally, in its own venv, apart from the VLM stack. Use the venv from Setup.
 
-Score one preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see `notebooks/20_baselines.ipynb`, section Scoring):
+Score one preds file with `evaluate(preds_path, "dev")` from `mmcqa.common.metrics` (see [`notebooks/20_baselines.ipynb`](notebooks/20_baselines.ipynb), section Scoring):
 
 ```bash
 make reproduce PREDS=preds/<file>.jsonl
@@ -642,31 +606,30 @@ python scripts/entity_recall.py
 | `results/<task>/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
 | `results/t2_text/*.entity.json` | entity recall of the run (strict, lenient) and the NER settings |
 
-**Intel Mac.** PyTorch has no wheel newer than 2.2.2 for macOS x86_64, so `requirements.txt` picks `torch==2.2.2`,
+**Intel Mac.** PyTorch has no wheel newer than 2.2.2 for macOS x86_64, so [`requirements.txt`](requirements.txt) picks `torch==2.2.2`,
 `torchvision==0.17.2` and `numpy<2` there (environment markers: `pip install -r requirements.txt` chooses by itself, Python
-3.12 at most). The viewer's Browse page works as everywhere. The Chat page runs the model on the CPU (slow) and shows answers
+3.12 at most). The viewer's Browse page works unchanged. The Chat page runs the model on the CPU (slow) and shows answers
 without BERTScore F1, because transformers loads the scorer's `.bin` checkpoint only with torch >= 2.6; scoring runs
-(`make reproduce`) need an Apple Silicon Mac, Kaggle or Colab. Not tried on a real Intel Mac: the packages resolve for it,
-nothing more is checked.
+(`make reproduce`) need an Apple Silicon Mac, Kaggle or Colab. Untested on a real Intel Mac (the packages resolve for it).
 
 ## Reproducibility
 
 - **Seed:** dev subsets come from `load_split(..., n=200, seed=0)` over sorted ids, so Task 1 and Task 2 score the same
   200 items. Generation is greedy (`do_sample=False`, Whisper `num_beams=1`), so reruns give the same answers on the same hardware.
-- **Scoring:** the organizers' scorer is vendored unchanged in `utils/official_scorer/`; the BERTScore model
+- **Scoring:** the organizers' scorer is vendored unchanged in [`utils/official_scorer/`](utils/official_scorer/); the BERTScore model
   (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
-  in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
-- **Environments:** generation and training on Kaggle (Linux, 2x T4) and Colab (T4); scoring, analysis and the viewer on
+  in [`requirements.txt`](requirements.txt) to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
+- **Environments:** generation and training on Kaggle (Linux) and Colab; scoring, analysis and the viewer on
   macOS (Apple Silicon; the viewer also runs on an Intel Mac, see below). Python 3.12 locally and in CI, 3.13 on Kaggle and Colab.
-- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle T4 x2: 15 min (4.5 s per item). LoRA training on 4,000 rows: 0.77 h on Colab. MBR over 9 candidates
-  for 200 items: 53 min on a T4. Scoring 200 answers with the official scorer: seconds on a Mac CPU.
+- **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle: 15 min (4.5 s per item). LoRA training on 4,000 rows: 0.77 h on Colab. MBR over 9 candidates
+  for 200 items: 53 min. Scoring 200 answers with the official scorer: seconds on a Mac CPU.
 - **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
   train and dev audio is synthetic, test audio is real; package versions, OS and git commit are not yet written into
   `results/<task>/*.json`.
 
 ## Development
 
-Lint, the same check CI runs (`.github/workflows/lint.yml`):
+Lint, the same check CI runs ([`.github/workflows/lint.yml`](.github/workflows/lint.yml)):
 
 ```bash
 make lint
@@ -678,7 +641,7 @@ Auto-fix lint and formatting:
 ruff check --fix . && ruff format .
 ```
 
-Tests (`tests/`: data loading, WER, submission format, no copied code):
+Tests ([`tests/`](tests/): data loading, WER, submission format, no copied code):
 
 ```bash
 make test
@@ -690,7 +653,7 @@ make test
 
 | Tool | Used for | How the result was checked |
 |---|---|---|
-| Claude (Claude Code) | coding assistant for code in `src/mmcqa/`, `scripts/`, `notebooks/` and `app/` | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
+| Claude (Claude Code) | coding assistant for code in [`src/mmcqa/`](src/mmcqa/), [`scripts/`](scripts/), [`notebooks/`](notebooks/) and [`app/`](app/) | read and run by the author of each file; scores cross-checked with the official scorer and format checker |
 | Claude (Claude Code) | drafts of README, data card and experiment log | edited by hand; every number checked against `results/<task>/*.json` |
 
 **What we didn't delegate:** the choice of models, prompts and fine-tuning settings, and the selected configuration (from
@@ -712,7 +675,7 @@ Both members agree with the above distribution.
 
 | | License | Notes |
 |---|---|---|
-| Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except `utils/official_scorer/` and `utils/format_checker/`, copied from the organizers |
+| Code (this repo) | MIT, see [`LICENSE`](LICENSE) | except [`utils/official_scorer/`](utils/official_scorer/) and [`utils/format_checker/`](utils/format_checker/), copied from the organizers |
 | Data | CC BY-NC, see [`data/README.md`](data/README.md) | not in this repo; non-commercial use only |
 | Fine-tuned adapters (public on the Hub) | non-commercial, inherit the data's terms | see [`models/README.md`](models/README.md) |
 | Text, poster, slides | CC BY 4.0 | |

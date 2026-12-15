@@ -23,11 +23,11 @@ Base checkpoints from the Hugging Face Hub, loaded by name, so there is nothing 
 | `lora_r16_n10000` | LoRA, all 10,000 rows (a check, not used) | `gold_style_v1` | 0.8573 | not submitted |
 
 The two self-training adapters are within noise of the final one (about +-0.005 on dev), so the final one stays; see
-`results/experiments.md`. Each is `mohinska/mmcqa-<name>`.
+[`results/experiments.md`](../results/experiments.md). Each is `mohinska/mmcqa-<name>`.
 
 ## Fine-tuned weights (LoRA)
 
-- `scripts/train_lora.py --name <name>` (on Kaggle, `notebooks/24_lora_train.ipynb`) writes the LoRA adapter, not the
+- `scripts/train_lora.py --name <name>` (on Kaggle, [`notebooks/24_lora_train.ipynb`](../notebooks/24_lora_train.ipynb)) writes the LoRA adapter, not the
   merged model, to `models/<name>/`: `adapter_model.safetensors`, `adapter_config.json`, the processor (with the
   image size cap used in training) and `train_meta.json` (all training settings, git commit). The same settings are
   in `models/<name>.meta.json`; a rerun under the same name with other settings stops with an error.
@@ -37,7 +37,7 @@ The two self-training adapters are within noise of the final one (about +-0.005 
 - The notebooks upload the adapter to its own public repo `mohinska/mmcqa-<name>`
   (`python scripts/hub_sync.py push-adapter <name>`, without `checkpoints/`); get it with
   `python scripts/hub_sync.py pull-adapter <name>` (docs/hub.md).
-- Put the Hub id and the commit hash in `results/experiments.md` next to the run's score.
+- Put the Hub id and the commit hash in [`results/experiments.md`](../results/experiments.md) next to the run's score.
 
 Model card checklist for each uploaded adapter:
 
