@@ -10,8 +10,13 @@ whisper-normalizer
 
 # official scorer (utils/official_scorer/): versions of the leaderboard worker, so scores match.
 # torch >= 2.6 is required for the mmBERT checkpoint (upstream pins 2.6.0, but that has no wheels for
-# Python 3.14). Apple Silicon only (no torch 2.6 wheels for Intel Macs); Linux and Kaggle have their own torch.
+# Python 3.14). Apple Silicon only (no torch 2.6 wheels for Intel Macs, see below); Linux and Kaggle have their own torch.
 torch>=2.6; sys_platform == "darwin" and platform_machine == "arm64"
+# Intel Mac: PyTorch has no wheel newer than 2.2.2 for macOS x86_64 (Python <= 3.12), so the viewer chat runs on this one
+# (CPU, slow). It was built against numpy 1. transformers refuses to load the BERTScore checkpoint (a .bin file) with
+# torch < 2.6, so the chat there shows answers without the F1 (app/streamlit_app.py).
+torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
+numpy<2; sys_platform == "darwin" and platform_machine == "x86_64"
 transformers==4.57.6
 bert_score==0.3.12
 sacrebleu==2.5.1
@@ -37,6 +42,7 @@ bitsandbytes; sys_platform == "linux"
 qwen-omni-utils; sys_platform == "linux"
 # Qwen3-VL processor (its video part needs it): Kaggle, and the viewer's "Ask a model" page on Apple Silicon
 torchvision; sys_platform == "linux" or (sys_platform == "darwin" and platform_machine == "arm64")
+torchvision==0.17.2; sys_platform == "darwin" and platform_machine == "x86_64"
 # entity recall of Task 2 answers (scripts/entity_recall.py): spaCy NER and its small English model
 spacy>=3.8
 en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
