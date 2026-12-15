@@ -172,26 +172,56 @@ the Task 2 runs [`mohinska/mmcqa-runs`](https://huggingface.co/datasets/mohinska
 [28 rejection sampling](notebooks/28_rejection_sampling.ipynb), [29 GRPO](notebooks/29_grpo.ipynb),
 [22 devtest submission](notebooks/22_devtest_submission.ipynb).
 
-### Task 2 results on `dev`
+### Systems compared (the list used everywhere)
 
-| Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L |
+The README, the slides and the poster show these six systems, with these names and IDs, and nothing else. Every other
+run is in the full list below and in [`results/experiments.md`](results/experiments.md). Each system adds one thing to
+the one before it; the weights and prompts are in [`models/README.md`](models/README.md).
+
+| ID | System | Prompt | Dev F1 | Devtest F1 | Entity recall |
+|---|---|---|---:|---:|---:|
+| S0 | Qwen2.5-Omni-3B, 4-bit: the organizers' baseline (not our model) | official | 0.7396 (n=1000) | - | 0.384 (n=1000) |
+| S1 | Qwen3-VL-4B-Instruct, zero-shot | plain | 0.7328 | - | 0.599 |
+| S2 | S1 with the gold-style prompt | gold_style_v1 | 0.7914 | 0.7947 | 0.511 |
+| S3 | S2 with few-shot examples and a length target | fewshot_length_v1 | 0.8245 | - | 0.668 |
+| S4 | Qwen3-VL-4B-Instruct + LoRA on 4,000 train rows (`lora_r16_n4000`) | gold_style_v1 | 0.8571 | 0.8571 | 0.642 |
+| **S5** | **S4 trained and answered with 3 retrieved train rows in the prompt (`lora_rag_r16_n4000`): the final system** | rag_v1 | **0.8611** | **0.8594** | 0.643 |
+
+Task 1 uses the same systems behind the speech recognition (Whisper large-v3-turbo, then the VLM answers the transcript):
+
+| ID | System | Dev F1 | Devtest F1 | WER |
 |---|---|---:|---:|---:|
-| Qwen3-VL-4B-Instruct | plain | 0.7328 | 5.61 | 0.233 |
-| Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7914 | 16.63 | 0.323 |
-| Qwen3-VL-4B-Instruct | length_v1 | 0.7995 | 17.62 | 0.348 |
-| Qwen3-VL-4B-Instruct | fewshot_v1 | 0.8117 | 20.01 | 0.364 |
-| Qwen3-VL-4B-Instruct | fewshot_length_v1 | 0.8245 | 23.17 | 0.402 |
-| Qwen3-VL-4B-Instruct + LoRA (4,000 rows) | gold_style_v1 | 0.8571 | 32.05 | 0.503 |
-| Qwen3-VL-4B-Instruct + LoRA (10,000 rows) | gold_style_v1 | 0.8573 | 32.05 | 0.504 |
-| Qwen3-VL-4B-Instruct + LoRA trained with retrieval (4,000 rows) | rag_v1 | 0.8611 | 33.24 | 0.516 |
-| the same, then trained on its own best answers (rejection sampling) | rag_v1 | 0.8619 | 32.69 | 0.519 |
-| the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8627 | 33.25 | 0.514 |
-| Qwen3-VL-4B-Instruct + LoRA (10,000 rows), MBR over 9 candidates | gold_style_v1 | **0.8622** | 32.11 | 0.514 |
-| Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 |
-| Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 |
-| Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 |
-| Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 |
-| Qwen2.5-Omni-3B (official baseline) | official | 0.7396 | 9.67 | 0.251 |
+| S0 | Qwen2.5-Omni-3B end-to-end, the organizers' baseline | 0.7382 | - | - |
+| S2 + Whisper | cascade with S2 | 0.7912 | 0.7936 | 0.0092 |
+| **S5 + Whisper** | **cascade with S5: the final Task 1 system** | **0.8596** | **0.8582** | 0.0092 |
+
+Also tried, with no reliable gain (one line on a slide, never as a system): Qwen3-VL-8B (0.7881 with `gold_style_v1`,
+twice the size of S2, no gain), Gemma 3 4B (0.7690), all 10,000 train rows instead of 4,000 (0.8573), MBR over 9 candidates
+(0.8622, +0.005 over greedy), rejection sampling (0.8619) and GRPO (0.8627 on dev, 0.8592 on devtest). Dev numbers are on
+the fixed 200-item subset (`n=200, seed=0`), devtest on all 1,000 items; a difference below 0.005 F1 on dev is noise.
+
+### Task 2: all runs on `dev` (full list)
+
+The rows with an ID are the systems above. Entity recall (strict) is explained [below](#entity-recall-beyond-bertscore).
+
+| ID | Model | Prompt | BERTScore-F1 | BLEU | ROUGE-L | Entity recall |
+|---|---|---|---:|---:|---:|---:|
+| S1 | Qwen3-VL-4B-Instruct | plain | 0.7328 | 5.61 | 0.233 | 0.599 |
+| S2 | Qwen3-VL-4B-Instruct | gold_style_v1 | 0.7914 | 16.63 | 0.323 | 0.511 |
+| | Qwen3-VL-4B-Instruct | length_v1 | 0.7995 | 17.62 | 0.348 | 0.577 |
+| | Qwen3-VL-4B-Instruct | fewshot_v1 | 0.8117 | 20.01 | 0.364 | 0.634 |
+| S3 | Qwen3-VL-4B-Instruct | fewshot_length_v1 | 0.8245 | 23.17 | 0.402 | 0.668 |
+| S4 | Qwen3-VL-4B-Instruct + LoRA (4,000 rows) | gold_style_v1 | 0.8571 | 32.05 | 0.503 | 0.642 |
+| | Qwen3-VL-4B-Instruct + LoRA (10,000 rows) | gold_style_v1 | 0.8573 | 32.05 | 0.504 | 0.642 |
+| S5 | Qwen3-VL-4B-Instruct + LoRA trained with retrieval (4,000 rows) | rag_v1 | 0.8611 | 33.24 | 0.516 | 0.643 |
+| | the same, then trained on its own best answers (rejection sampling) | rag_v1 | 0.8619 | 32.69 | 0.519 | 0.607 |
+| | the same, then GRPO with BERTScore F1 as the reward | rag_v1 | 0.8627 | 33.25 | 0.514 | 0.590 |
+| | Qwen3-VL-4B-Instruct + LoRA (10,000 rows), MBR over 9 candidates | gold_style_v1 | **0.8622** | 32.11 | 0.514 | 0.636 |
+| | Qwen3-VL-8B-Instruct | plain | 0.7249 | 5.22 | 0.210 | 0.560 |
+| | Qwen3-VL-8B-Instruct | gold_style_v1 | 0.7881 | 16.38 | 0.328 | 0.567 |
+| | Gemma 3 4B | plain | 0.7070 | 5.06 | 0.204 | 0.523 |
+| | Gemma 3 4B | gold_style_v1 | 0.7690 | 10.22 | 0.273 | 0.501 |
+| S0 | Qwen2.5-Omni-3B (official baseline, n=1000) | official | 0.7396 | 9.67 | 0.251 | 0.384 |
 
 ### Task 2 results on `devtest` (EvalAI leaderboard)
 
@@ -225,6 +255,32 @@ ranks only, no team names):
 | **Ours (rank 24 of 42)** | **0.8594** | 32.26 | 0.517 |
 | Organizers' baseline (question copy, rank 41) | 0.7070 | 5.98 | 0.247 |
 | Lowest (rank 42) | 0.3373 | 0.00 | 0.000 |
+
+### Entity recall: beyond BERTScore
+
+BERTScore compares meaning, so an answer about the wrong landmark scores almost as high as the right one. Entity recall
+checks the facts: the cultural entities (places, landmarks, peoples, languages, events, organizations, persons) of the
+gold answer that the model's answer names too. The entities come from spaCy NER (`en_core_web_sm`) on the gold answer;
+those already in the question are left out, because a model can copy them. **Strict** counts an entity only when all its
+words are in the answer ("Burj Khalifa"); **lenient** counts it when half of its words are ("Khalifa Tower"). The
+numbers above are strict. Only the examples whose gold has entities count: about half of dev (100 of 200 for `n=200`).
+It is written to `results/t2_text/<run>.entity.json` by `python scripts/entity_recall.py`.
+
+What it shows on `dev`:
+
+- The gold-style prompt (S1 to S2) adds 0.06 BERTScore F1 but not entities: entity recall goes from 0.599 to 0.511
+  (paired 90% interval -0.18..0.00). The gain of the prompt is the style of the answer, not knowledge.
+- Few-shot examples with a length target (S2 to S3) and the LoRA (S2 to S4) are where entities come back: +0.157
+  (90% interval +0.08..+0.23) and +0.132 (+0.05..+0.22).
+- Retrieval (S4 to S5) adds 0.00 entity recall (-0.06..+0.06), as little as it adds F1.
+- Rejection sampling and GRPO, which look +0.001 on F1, lose entities (0.607 and 0.590 against 0.643): training on the
+  metric makes answers closer in style, not more factual.
+- Typical misses are real errors BERTScore hardly sees: the answer says Palmyra, Syria where the gold has the Amman
+  Citadel in Jordan, or the flag of Sudan where the gold has Yemen.
+
+Limits: with about 100 scored examples a difference below 0.05 is noise, and the small spaCy model mislabels some names
+(a name tagged as a person) and misses concepts without capital letters. Matching is by words, so a synonym or another
+spelling counts as a miss. For a stronger check, run it on the full `dev` (2,000 items).
 
 ### Task 1 results on `dev`
 
@@ -341,6 +397,7 @@ mmculture-qa/
 │   │   ├── metrics.py        #     wer(), evaluate() (wraps the official scorer)
 │   │   └── hub.py            #     preds/, asr/, index/ and LoRA adapters on the Hugging Face Hub
 │   ├── t2_text/              #   Task 2, Textual VQA
+│   │   ├── entity_recall.py  #     entity recall: cultural entities of the gold answer named in the answer (spaCy NER)
 │   │   ├── prompts.py        #     plain, gold_style_v1, official, length_v1, fewshot_v1, fewshot_length_v1, rag_v1, rag_length_v1, rag_wiki_v1
 │   │   ├── fewshot.py        #     nearest train questions: few-shot examples and answer length
 │   │   ├── rag.py            #     nearest train rows by image (SigLIP 2) + question: rag_* prompts
@@ -362,6 +419,7 @@ mmculture-qa/
 │   ├── train_grpo.py         #   Task 2: GRPO with BERTScore F1 as the reward → models/<name>/
 │   ├── build_image_index.py  #   Task 2: image embeddings for rag_* prompts → index/ (Kaggle)
 │   ├── build_wiki_kb.py      #   Task 2: Wikipedia knowledge base for rag_wiki_v1 → index/ (Kaggle)
+│   ├── entity_recall.py      #   Task 2: entity recall of dev runs → results/t2_text/*.entity.json
 │   ├── run_asr.py            #   Task 1: Whisper → asr/
 │   ├── run_cascade.py        #   Task 1: transcript + image → VLM → preds/ (Kaggle)
 │   └── make_submission.py    #   preds → prediction.zip + official format check
@@ -559,6 +617,12 @@ All `t2_text` dev preds files at once:
 make reproduce
 ```
 
+Entity recall of every Task 2 dev run (needs spaCy, `pip install -r requirements.txt`):
+
+```bash
+python scripts/entity_recall.py
+```
+
 ### Submitting
 
 1. Run the model on the split to submit (devtest or test) with `--n 0` (all items), see Running models.
@@ -576,6 +640,14 @@ make reproduce
 | `preds/*.meta.json` | run settings: model id, prompt id, max_new_tokens, dtype, 4-bit, git commit, date. Copied into the result as `run` |
 | `preds/*.scores.jsonl` | per-example official BERTScore: `id, p, r, f1` |
 | `results/<task>/*.json` | official scorer output (`submission_result`) plus our own summary keys: `bertscore_f1`, `bleu`, `n`, `preds` |
+| `results/t2_text/*.entity.json` | entity recall of the run (strict, lenient) and the NER settings |
+
+**Intel Mac.** PyTorch has no wheel newer than 2.2.2 for macOS x86_64, so `requirements.txt` picks `torch==2.2.2`,
+`torchvision==0.17.2` and `numpy<2` there (environment markers: `pip install -r requirements.txt` chooses by itself, Python
+3.12 at most). The viewer's Browse page works as everywhere. The Chat page runs the model on the CPU (slow) and shows answers
+without BERTScore F1, because transformers loads the scorer's `.bin` checkpoint only with torch >= 2.6; scoring runs
+(`make reproduce`) need an Apple Silicon Mac, Kaggle or Colab. Not tried on a real Intel Mac: the packages resolve for it,
+nothing more is checked.
 
 ## Reproducibility
 
@@ -585,7 +657,7 @@ make reproduce
   (`jhu-clsp/mmBERT-base`) is pinned to a fixed Hub revision, and `transformers`, `bert_score`, `sacrebleu` are pinned
   in `requirements.txt` to the leaderboard worker's versions. Each `results/<task>/*.json` stores the scorer model, revision and date.
 - **Environments:** generation and training on Kaggle (Linux, 2x T4) and Colab (T4); scoring, analysis and the viewer on
-  macOS (Apple Silicon). Python 3.12 locally and in CI, 3.13 on Kaggle and Colab.
+  macOS (Apple Silicon; the viewer also runs on an Intel Mac, see below). Python 3.12 locally and in CI, 3.13 on Kaggle and Colab.
 - **Runtime:** Qwen3-VL-4B, `gold_style_v1`, dev n=200 on Kaggle T4 x2: 15 min (4.5 s per item). LoRA training on 4,000 rows: 0.77 h on Colab. MBR over 9 candidates
   for 200 items: 53 min on a T4. Scoring 200 answers with the official scorer: seconds on a Mac CPU.
 - **Known limitations:** most numbers are on 200 dev items and one seed, so differences under ~0.005 F1 are noise;
