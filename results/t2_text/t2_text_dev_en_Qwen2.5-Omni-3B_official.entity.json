@@ -1,0 +1,28 @@
+{
+  "n": 1000,
+  "n_with_entities": 494,
+  "n_without_entities": 506,
+  "entity_recall_strict": 0.38441295546558707,
+  "entity_recall_lenient": 0.44875168690958167,
+  "date": "2026-12-15",
+  "settings": {
+    "split": "dev",
+    "spacy": "3.8.21",
+    "spacy_model": "en_core_web_sm",
+    "labels": [
+      "EVENT",
+      "FAC",
+      "GPE",
+      "LANGUAGE",
+      "LAW",
+      "LOC",
+      "NORP",
+      "ORG",
+      "PERSON",
+      "PRODUCT",
+      "WORK_OF_ART"
+    ],
+    "lenient_share": 0.5,
+    "gold_entities": 984
+  }
+}

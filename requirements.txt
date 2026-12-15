@@ -37,3 +37,6 @@ bitsandbytes; sys_platform == "linux"
 qwen-omni-utils; sys_platform == "linux"
 # Qwen3-VL processor (its video part needs it): Kaggle, and the viewer's "Ask a model" page on Apple Silicon
 torchvision; sys_platform == "linux" or (sys_platform == "darwin" and platform_machine == "arm64")
+# entity recall of Task 2 answers (scripts/entity_recall.py): spaCy NER and its small English model
+spacy>=3.8
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
